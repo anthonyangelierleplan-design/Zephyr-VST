@@ -75,15 +75,26 @@ float LfoView::value (const juce::String& id) const
     return 0.f;
 }
 
-float LfoView::shapeAt (float ph, int w, float sl) const
+float LfoView::shapeAt (float ph, int w, float) const
 {
-    if (w != 4) return zephyr::Synth::lfoWave (ph, w, 0.f);
-    static const float steps[4] { 0.55f, -0.7f, 0.25f, -0.25f };                // valeurs types d'un S&H, un cycle = 4 marches
-    const float pos = ph * 4.f;
-    const int k = juce::jlimit (0, 3, (int) pos);
-    const float frac = pos - (float) k, r = juce::jmax (0.001f, sl * 0.9f);
-    const float t = juce::jlimit (0.f, 1.f, (frac - (1.f - r)) / r);
-    return steps[k] + (steps[(k + 1) % 4] - steps[k]) * t * t * (3.f - 2.f * t);
+    return w == 4 ? 0.f : zephyr::Synth::lfoWave (ph, w, 0.f);
+}
+
+void LfoView::timerCallback()
+{   // v30 : le S&H affiche les valeurs reellement tirees par le moteur (avant : 4 marches fixes par cycle, sans rapport avec le son)
+    const double ms = juce::Time::getMillisecondCounterHiRes();
+    if (synth != nullptr)
+    {
+        const double dt = lastMs > 0.0 ? juce::jlimit (0.0, 0.1, (ms - lastMs) * 0.001) : 0.0;
+        if (synth->shownLive[idx].load (std::memory_order_relaxed))
+        {
+            cyc += (double) synth->lfoHz (idx) * dt;
+            hist[hHead] = { cyc, synth->shownSh[idx].load (std::memory_order_relaxed) };
+            hHead = (hHead + 1) % kHist; hN = juce::jmin (kHist, hN + 1);
+        }
+    }
+    lastMs = ms;
+    if (isShowing()) repaint();
 }
 
 void LfoView::paint (juce::Graphics& g)
@@ -102,6 +113,23 @@ void LfoView::paint (juce::Graphics& g)
     auto phAt = [&] (float x01) { float ph = now - 1.f + x01; ph -= std::floor (ph); return juce::jlimit (0.f, 0.9999f, ph); };
     juce::Path p;
     const int n = (int) b.getWidth();
+    float shNow = 0.f;
+    if (w == 4)
+    {   // S&H : 4 cycles visibles (une marche par cycle), les vraies valeurs ; le bord droit = maintenant
+        juce::ignoreUnused (sl);
+        const int first = (hHead - hN + kHist) % kHist;
+        int k = 0;                                                                   // indice dans l'historique (du plus ancien au plus recent)
+        float v = hN > 0 ? hist[first].v : 0.f;
+        for (int i = 0; i <= n; ++i)
+        {
+            const double cAt = cyc - 4.0 + 4.0 * (double) i / (double) n;
+            while (k < hN && hist[(first + k) % kHist].c <= cAt) { v = hist[(first + k) % kHist].v; ++k; }
+            const float px = b.getX() + (float) i, py = yOf (v);
+            if (i == 0) p.startNewSubPath (px, py); else p.lineTo (px, py);
+        }
+        shNow = hN > 0 ? hist[(hHead - 1 + kHist) % kHist].v : 0.f;
+    }
+    else
     for (int i = 0; i <= n; ++i)
     {
         const float px = b.getX() + (float) i, py = yOf (shapeAt (phAt ((float) i / (float) n), w, sl));
@@ -113,7 +141,7 @@ void LfoView::paint (juce::Graphics& g)
     g.strokePath (p, juce::PathStrokeType (1.6f));
     if (live)
     {   // valeur actuelle au bord droit
-        const float y = yOf (shapeAt (phAt (1.f), w, sl)), x = b.getRight() - 3.f;
+        const float y = yOf (w == 4 ? shNow : shapeAt (phAt (1.f), w, sl)), x = b.getRight() - 3.f;
         g.setColour (juce::Colour (0xffff7a1a).withAlpha (0.45f)); g.fillEllipse (x - 6.f, y - 6.f, 12.f, 12.f);
         g.setColour (juce::Colours::white); g.fillEllipse (x - 3.f, y - 3.f, 6.f, 6.f);
     }

@@ -13,12 +13,16 @@ public:
     ~LfoView() override { stopTimer(); }
     void paint (juce::Graphics&) override;
 private:
-    void timerCallback() override { if (isShowing()) repaint(); }
+    void timerCallback() override;
     float value (const juce::String& id) const;
     float shapeAt (float ph, int w, float sl) const;
     juce::AudioProcessorValueTreeState& apvts;
     juce::String wave, slew;
     const zephyr::Synth* synth; int idx;
+    // S&H : historique des vraies valeurs tirees (position en cycles du LFO, valeur), pour dessiner les marches reelles
+    struct ShPt { double c; float v; };
+    static constexpr int kHist = 512;
+    ShPt hist[kHist] {}; int hHead = 0, hN = 0; double cyc = 0.0, lastMs = 0.0;
 };
 
 

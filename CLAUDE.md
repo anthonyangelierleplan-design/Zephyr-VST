@@ -39,6 +39,7 @@ Identité à garder : sons riches, luxuriants, vintage mais lumineux et subtils 
 - Orage et Zephyr ont divergé : une fonction commune se reporte **à la main**, en gardant l'identité de chacun (ex. Orage v23 → Zephyr v4). Projet décidé : un dépôt commun **Foudre-Core** (ergonomie, thèmes, arpégiateur / séquenceur, modules identiques comme la cassette) ; les modules qui font la couleur de chaque synthé restent dans leur dépôt.
 
 ## Où on en est (28 nov. 2026)
+- En test (29 nov. 2026) : **v9** sur la branche `v9-k2` (HPF façon K-2 Rev 2 ; les VCO de Zephyr restent propres, façon DCO, à sa demande).
 - Dernière version fusionnée sur `main` (28 nov. 2026) : **v8** (catégorie Organ, 5 presets ; en-tête sans chevauchement, plus de barre bleue devant les titres, accent du menu clic droit). Avant : **v7** (presets Arp / Seq à -27 LUFS, arpèges plus tenus, séquenceur CTRL+D / CTRL+Z, grille NOTE STEPS lisible, LFO animés).
 - Avant (27 nov. 2026) : **v6** (module TAPE calé sur un Philips D6410, 6 presets façon Boards of Canada), qui inclut la **v5** (Chord Seq, Arp/Seq rangé, filtres au même volume).
   Code partagé : `FoudreAccords.h` et `FoudreTape.h` de **Foudre-Core** (FetchContent, figé sur un commit dans `CMakeLists.txt`). Banc d'essai : `C:\Dev\Foudre-Core\build\banc\FoudreBanc_artefacts\Release\foudre-banc.exe` ; captures de l'interface : `foudre-banc capture <vst3> --onglet 1` (le plugin lit `FOUDRE_ONGLET`).

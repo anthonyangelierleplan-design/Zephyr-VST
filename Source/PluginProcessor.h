@@ -97,7 +97,7 @@ public:
     void resetMidiMap();                                      // table d'origine (Hydrasynth)
     void clearAllMidiAssign();                                // aucune assignation : le plugin s'utilise avec n'importe quel controleur (apprentissage MIDI)
     juce::String midiMapToString() const;
-    void midiMapFromString (const juce::String&);
+    void midiMapFromString (const juce::String&, bool fromProject = false);
     void markMidiMapDirty() { mapDirty.store (true); }
     void flushMidiMapIfDirty();                                // ecrit le fichier global si l'assignation a change
     std::atomic<int> takeoverMode { 0 };                       // reprise de valeur : 0 SCALE (converge sans saut), 1 PICKUP (attend de croiser la valeur), 2 DIRECT (saute)
@@ -109,6 +109,7 @@ public:
     std::atomic<int> quality { 1 };             // 0 performance, 1 qualite, 2 high fidelity
     std::atomic<int> ccSmooth { 3 };            // lissage des reglages : 0 off, 1 5 ms, 2 10 ms, 3 20 ms, 4 40 ms, 5 80 ms
     std::atomic<int> atCurve { 0 };             // courbe de l'aftertouch : 0 lineaire, 1 exponentielle, 2 logarithmique, 3 en S
+    std::atomic<int> hpfModel { 1 };                   // v9 : HPF 0 classique (12 dB/oct, projets d'avant) / 1 K-2 Rev 2 (6 dB/oct, defaut)
     std::atomic<int> vcoPhase { 0 }, vcoModel { 0 };   // VCO MODEL : 0 analogique (defaut) / 1 numerique pur   // SETTINGS > VCO PHASE : 0 libre (analogique, defaut) / 1 recalee a chaque note
     std::atomic<int> mpeOn { 0 }, mpeBend { 3 };   // MPE : 0 off / 1 on ; plage de bend par note : 0 +/-2, 1 +/-12, 2 +/-24, 3 +/-48 demi-tons
     std::atomic<int> atSpeed { 2 };             // reactivite de l'aftertouch : 0 instantanee ... 5 tres lente

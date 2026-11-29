@@ -819,7 +819,7 @@ float ZephyrAudioProcessor::atShape (float x) const
 juce::String ZephyrAudioProcessor::midiMapToString() const
 {
     juce::String s ("M" + juce::String (takeoverMode.load()));
-    s << ";Q" << quality.load() << ";S" << ccSmooth.load() << ";AC" << atCurve.load() << ";AS" << atSpeed.load() << ";XC" << controller.load() << ";XM" << mpeOn.load() << ";XB" << mpeBend.load() << ";VP" << vcoPhase.load() << ";VM" << vcoModel.load();
+    s << ";Q" << quality.load() << ";S" << ccSmooth.load() << ";AC" << atCurve.load() << ";AS" << atSpeed.load() << ";XC" << controller.load() << ";XM" << mpeOn.load() << ";XB" << mpeBend.load() << ";VP" << vcoPhase.load() << ";VM" << vcoModel.load() << ";HK" << hpfModel.load();   // v9 : HK = HPF (0 classique 12 dB/oct, 1 K-2 Rev 2)
     for (int i = 0; i < mapIds.size(); ++i)
     {
         const int cc = mapCc[(size_t) i].load();
@@ -827,10 +827,11 @@ juce::String ZephyrAudioProcessor::midiMapToString() const
     }
     return s;
 }
-void ZephyrAudioProcessor::midiMapFromString (const juce::String& str)
+void ZephyrAudioProcessor::midiMapFromString (const juce::String& str, bool fromProject)
 {
     resetMidiMap();
     juce::StringArray t; t.addTokens (str.trim(), ";", "");
+    int hk = -1;                                                                // v9 : un projet d'avant (sans HK) garde l'ancien HPF : il sonne a l'identique
     for (auto& tok : t)
     {
         if (tok.startsWith ("M") && ! tok.contains ("=")) { takeoverMode.store (juce::jlimit (0, 2, tok.substring (1).getIntValue())); continue; }
@@ -838,6 +839,7 @@ void ZephyrAudioProcessor::midiMapFromString (const juce::String& str)
         {
             if (tok.startsWith ("VP")) vcoPhase.store (juce::jlimit (0, 1, tok.substring (2).getIntValue()));
             else if (tok.startsWith ("VM")) vcoModel.store (juce::jlimit (0, 1, tok.substring (2).getIntValue()));
+            else if (tok.startsWith ("HK")) hk = juce::jlimit (0, 1, tok.substring (2).getIntValue());
             else if (tok.startsWith ("XM")) mpeOn.store (juce::jlimit (0, 1, tok.substring (2).getIntValue()));
             else if (tok.startsWith ("XC")) controller.store (juce::jlimit (0, 1, tok.substring (2).getIntValue()));
             else if (tok.startsWith ("XB")) mpeBend.store (juce::jlimit (0, 3, tok.substring (2).getIntValue()));
@@ -852,6 +854,7 @@ void ZephyrAudioProcessor::midiMapFromString (const juce::String& str)
         const int i = mapIds.indexOf (tok.substring (0, eq));
         if (i >= 0) mapCc[(size_t) i].store (juce::jlimit (-1, 127, tok.substring (eq + 1).getIntValue()));
     }
+    if (hk >= 0) hpfModel.store (hk); else if (fromProject) hpfModel.store (0);
     mapDirty.store (false);
 }
 void ZephyrAudioProcessor::flushMidiMapIfDirty()
@@ -1217,7 +1220,7 @@ void ZephyrAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         };
         synth.setPerNoteAT (mpeNow && ! arpOn);
         synth.setPhaseFree (vcoPhase.load() == 0);
-        synth.setVcoAnalog (vcoModel.load() == 0);
+        synth.setVcoAnalog (vcoModel.load() == 0); synth.setHpfK2 (hpfModel.load() == 1);
         for (const auto& e : evs)
         {
             const bool cont = e.type == 3 || e.type == 4 || e.type == 5 || e.type == 6 || e.type == 15;     // controles continus (lisses) : pas de decoupe a l'echantillon pres
@@ -1479,7 +1482,8 @@ void ZephyrAudioProcessor::setStateInformation (const void* data, int size)
         {
             const auto vt = juce::ValueTree::fromXml (*xml);
             applyState (vt);
-            if (vt.hasProperty ("midiMap")) midiMapFromString (vt.getProperty ("midiMap").toString());
+            if (! vt.hasProperty ("midiMap")) hpfModel.store (0);                     // v9 : tres vieux projet : ancien HPF
+            if (vt.hasProperty ("midiMap")) midiMapFromString (vt.getProperty ("midiMap").toString(), true);
             else if (vt.hasProperty ("macroCC"))                                // projets d'une ancienne version : CC des macros sauves a part
             {
                 juce::StringArray t; t.addTokens (vt.getProperty ("macroCC").toString(), ",", ""); t.removeEmptyStrings();

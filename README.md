@@ -13,7 +13,7 @@ Dézipper et copier `Zephyr.vst3` et `Zephyr FX.vst3` dans `C:\Program Files\Com
 - **Sources** : 2 VCO SAW / PULSE / TRI / SIN, suréchantillonnés, modèle analogique ou numérique propre, phase libre ou recalée ; hard sync sans repliement, ring, **sub-oscillateur**, bruit, glide ; vibrato du VCO 1 (LFO AMT, + WHEEL, + AFTER).
 - **MIXER & DRIFT** : chaque voix dérive lentement et différemment (accord, cutoff, temps d'enveloppe).
 - **FM** : linéaire ou exponentielle, FEEDBACK, KEY SCALE, 18 rapports, 17 caractères (CHARACTER) et DICE.
-- **Filtres circuit** : MS-10, LADDER CEM3320, SEM (morph), **PROPHET** (calé sur un Prophet-6 enregistré), **au même volume** à réglage égal (chacun garde son timbre) ; passe-haut, saturation dans la boucle, KEY TRACK, LFO 2, courbe de réponse en direct.
+- **Filtres circuit** : MS-10, LADDER CEM3320, SEM (morph), **PROPHET** (calé sur un Prophet-6 enregistré), **au même volume** à réglage égal (chacun garde son timbre) ; passe-haut **façon Behringer K-2 Rev 2** (6 dB/octave, résonance plus douce que la Rev 1, mesuré), saturation dans la boucle, KEY TRACK, LFO 2, courbe de réponse en direct.
 - **POLY-MOD** façon Prophet-5 : enveloppe filtre et VCO 2 vers la fréquence ou la largeur du VCO 1, et/ou le filtre.
 - **Enveloppes** ADSR filtre et ampli (LINK : ENV 2 libre), **4 LFO** de 0,05 à 1000 Hz (écran animé : l'onde défile comme sur un oscilloscope, à la vitesse du LFO), **wavefolder**.
 - **Matrice 16 slots** avec un sens par routage, anneaux de modulation sur les potards, **8 macros** (CC 16 à 23).

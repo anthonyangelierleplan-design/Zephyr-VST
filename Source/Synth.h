@@ -195,6 +195,38 @@ struct Hp
         return x - k * v1 - v2;
     }
 };
+// ---- HPF facon Behringer K-2 (Zephyr v9), mesure sur le vrai : passe-haut a 6 dB/octave (Korg35 du MS-20) avec pic de resonance au cutoff.
+// H(s) = s (s + w) / (s^2 + (w/Q) s + w^2) = sortie passe-haut + sortie passe-bande d'un filtre a variables d'etat (k = 1/Q).
+// Q mesure en fonction du potard PEAK (r0..r10 du K-2) ; tout en haut, k devient legerement negatif : le filtre siffle tout seul,
+// l'amplitude est tenue par la saturation douce de l'etat passe-bande (comme les diodes du vrai).
+struct HpK2
+{
+    float s1 = 0.f, s2 = 0.f;
+    static float kOf (float peak, int rev)                                // rev 1 : MS-20 d'origine (Orage), rev 2 : version suivante (Zephyr)
+    {
+        static const float q1[6] { 0.5f, 0.69f, 1.05f, 2.11f, 5.25f, 22.f }, q2[6] { 0.5f, 0.70f, 1.11f, 1.76f, 3.30f, 13.f };   // PEAK 0 : Q = 0,5 -> H = s / (s + w), 1 pole exact
+        const float* q = rev == 1 ? q1 : q2;
+        const float u = std::min (1.f, std::max (0.f, peak)) * 5.f; const int i = std::min (4, (int) u); const float a = u - (float) i;
+        float k = 1.f / std::exp ((1.f - a) * std::log (q[i]) + a * std::log (q[i + 1]));
+        const float osc0 = rev == 1 ? 0.94f : 0.97f;                       // au-dela : auto-oscillation (r10 du K-2)
+        if (peak > osc0) k -= (rev == 1 ? 0.06f : 0.035f) * (peak - osc0) / (1.f - osc0);
+        return k;
+    }
+    static float satOf (float peak)                                     // limitation de l'etat passe-bande : quasi nulle au repos, forte quand le filtre crie
+    {
+        const float u = std::max (0.f, (peak - 0.7f) / 0.3f);
+        return 0.002f + 0.25f * u * u;
+    }
+    float run (float x, float g, float k, float sat)
+    {
+        const float a1 = 1.f / (1.f + g * (g + k)), a2 = g * a1, a3 = g * a2;
+        const float v3 = x - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
+        s1 = 2.f * v1 - s1;
+        s1 = s1 / (1.f + sat * s1 * s1);
+        s2 = 2.f * v2 - s2;
+        return (x - k * v1 - v2) + v1;                                      // passe-haut + passe-bande : 6 dB/octave sous le cutoff
+    }
+};
 // ---- LPF MS20 : resonance qui crie (saturation asymetrique dans la boucle + emphase de la bande)
 struct Lp
 {
@@ -686,6 +718,8 @@ public:
     // MPE (Hydrasynth en mode MPE) : chaque note a sa pression et son pitch bend ; la source POLY AT suit alors la pression de SA note
     void setPerNoteAT (bool on) { perNoteAT = on; }
     void setPhaseFree (bool on) { phaseFree = on; }
+    void setHpfK2 (bool on) { hpfK2 = on; }                    // v9 : HPF facon K-2 (sinon ancien HPF 12 dB/oct)
+    static constexpr int kHpfRev = 2;                          // Zephyr : Rev 2 (plus doux que la Rev 1 d'Orage)
     void setVcoAnalog (bool on) { vcoAnalog = on; }          // SETTINGS > VCO MODEL : analogique (rampe courbee, liaison capacitive, tolerances) ou numerique pur          // SETTINGS > VCO PHASE : oscillateurs libres (comme en analogique) ou recales a chaque note
     void setNoteBend (int note, float semis) { for (auto& v : voices) if (v.active && v.note == note) v.nBend = semis; }
 
@@ -833,7 +867,7 @@ private:
         bool active = false; int note = 60; float vel = 1.f; uint64_t age = 0;
         bool gated = false, raw = false; int slot = -1; float uniCents = 0.f, uniPan = 0.f, gainV = 1.f;
         sy::Env aenv, fenv, e2; float pitch = 60.f, ph1 = 0.f, ph2 = 0.f, prev1 = 0.f, prev2 = 0.f, fmT = 0.f;
-        sy::Hp hp; sy::Ms10 ms; sy::Cem3320 cem; sy::SemCkt sck; sy::ProphetSsm pro; bool subFlip = false; float fmK = 1.f; float pat = 0.f, pat1 = 0.f, patS = 0.f, nBend = 0.f, nBendS = 0.f, slide = 0.f, rndv = 0.f; float xPrev = 0.f, drvLp = 0.f; sy::OverVar osF, osD, osV; float dl1 = 0.f, dl2 = 0.f, dls = 0.f, ac1x = 0.f, ac1y = 0.f, ac2x = 0.f, ac2y = 0.f; sy::HalfBand<23> dsA; sy::HalfBand<15> dsB; bool cInit = false; float c0[20] {}; float lph[kLfos] {}, lfade[kLfos] {}, lsh[kLfos] {}, lcur[kLfos] {}; float envM[9] {};     // envM : modulation des enveloppes (bloc precedent)
+        sy::Hp hp; sy::HpK2 hk; sy::Ms10 ms; sy::Cem3320 cem; sy::SemCkt sck; sy::ProphetSsm pro; bool subFlip = false; float fmK = 1.f; float pat = 0.f, pat1 = 0.f, patS = 0.f, nBend = 0.f, nBendS = 0.f, slide = 0.f, rndv = 0.f; float xPrev = 0.f, drvLp = 0.f; sy::OverVar osF, osD, osV; float dl1 = 0.f, dl2 = 0.f, dls = 0.f, ac1x = 0.f, ac1y = 0.f, ac2x = 0.f, ac2y = 0.f; sy::HalfBand<23> dsA; sy::HalfBand<15> dsB; bool cInit = false; float c0[20] {}; float lph[kLfos] {}, lfade[kLfos] {}, lsh[kLfos] {}, lcur[kLfos] {}; float envM[9] {};     // envM : modulation des enveloppes (bloc precedent)
     };
     static constexpr int kKeys = 16;
     struct Key { int note; float vel; bool phys; uint64_t t; };
@@ -842,7 +876,7 @@ private:
     uint64_t stamp = 0;
     Voice voices[kVoices];
     SynthParams P;
-    bool perNoteAT = false, phaseFree = true, vcoAnalog = true;
+    bool perNoteAT = false, phaseFree = true, vcoAnalog = true, hpfK2 = false;
     float fs = 44100.f, bpm = 120.f, wheel = 0.f, bend = 0.f, gPhase[kLfos] {}, gSh[kLfos] {}, gCur[kLfos] {};
     float laneT[kLanes] {}, laneC[kLanes] {};
     float vCrv1[kVoices] {}, vCrv2[kVoices] {}, vPw1[kVoices] {}, vPw2[kVoices] {}, vLv1[kVoices] {}, vLv2[kVoices] {};
@@ -1128,6 +1162,7 @@ private:
         lpfHz = std::min (lpfHz, 0.45f * fs);
         const float res = std::min (1.f, std::max (0.f, P.lpfRes + md[MdReso] * 0.5f));
         const float hRes = std::min (1.f, std::max (0.f, P.hpfRes + md[MdHpfReso] * 0.5f));
+        const float kK2 = sy::HpK2::kOf (hRes, kHpfRev), satK2 = sy::HpK2::satOf (hRes);
         const float morph = std::min (1.f, std::max (0.f, P.semMorph + md[MdMorph] * 0.5f));
         const float gMaxL = std::tan (3.14159265f * 0.45f);
         const float gL = std::tan (3.14159265f * lpfHz / fs), gH = std::tan (3.14159265f * std::min (hpfHz, 0.45f * fs) / fs);
@@ -1246,7 +1281,7 @@ private:
             if (facOsc == 2) x = v.dsA.down (xs[0], xs[1]);
             else { const float h0 = v.dsB.down (xs[0], xs[1]); const float h1 = v.dsB.down (xs[2], xs[3]); x = v.dsA.down (h0, h1); }   // dans l'ordre (l'ordre d'evaluation des arguments n'est pas garanti)
             x = v.osF.run (x, facFx, [foldA, foldS] (float u) { return sy::fold (u, foldA, foldS); });      // wavefolder surechantillonne x4 (plus de repliement de spectre)
-            const float hp = v.hp.run (x * 0.7f, gH, kH);                  // HPF puis LPF, comme sur le MS20
+            const float hp = hpfK2 ? v.hk.run (x * 0.7f, gH, kK2, satK2) : v.hp.run (x * 0.7f, gH, kH);   // HPF puis LPF (v9 : K-2 Rev 2 par defaut, ancien HPF pour les projets d'avant)
             // DRIVE "shiny" : on accentue le haut du spectre AVANT la saturation (les graves gonflent moins, les harmoniques brillent), puis on rend le niveau
             v.drvLp += drvC * (hp - v.drvLp);
             const float hiPart = hp - v.drvLp;
@@ -1276,7 +1311,7 @@ private:
             const float y = lp * a * level * v.gainV * (0.35f + 0.65f * v.vel);
             if (! (std::fabs (y) < 8.f))                                   // garde-fou : NaN, infini ou valeur folle -> on remet les etats a zero (jamais de bruit ni de blocage)
             {
-                v.hp = sy::Hp(); v.ms.reset(); v.cem.reset(); v.sck.reset(); v.pro.reset(); v.drvLp = 0.f; v.xPrev = 0.f; v.prev1 = v.prev2 = 0.f; v.osF = sy::OverVar(); v.osD = sy::OverVar(); v.osV = sy::OverVar(); v.dsA = sy::HalfBand<23>(); v.dsB = sy::HalfBand<15>(); v.dl1 = v.dl2 = v.dls = 0.f;
+                v.hp = sy::Hp(); v.hk = sy::HpK2(); v.ms.reset(); v.cem.reset(); v.sck.reset(); v.pro.reset(); v.drvLp = 0.f; v.xPrev = 0.f; v.prev1 = v.prev2 = 0.f; v.osF = sy::OverVar(); v.osD = sy::OverVar(); v.osV = sy::OverVar(); v.dsA = sy::HalfBand<23>(); v.dsB = sy::HalfBand<15>(); v.dl1 = v.dl2 = v.dls = 0.f;
                 if (! std::isfinite (v.ph1)) v.ph1 = 0.f;
                 if (! std::isfinite (v.ph2)) v.ph2 = 0.f;
                 continue;

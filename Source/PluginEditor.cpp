@@ -1934,6 +1934,8 @@ struct SettingsPanel : public juce::Component
               { "Free running  (analog, default)", "Reset on each note" }, &p.vcoPhase },
             { "VCO MODEL", "Analog : slightly curved ramp, AC-coupled outputs (squares sag in the bass), small differences between voices. Clean : mathematically perfect waves.",
               { "Analog  (default)", "Clean digital" }, &p.vcoModel },
+            { "HPF MODEL", "K-2 Rev 2 : gentle 6 dB/oct high-pass of the later MS-20, measured on a Behringer K-2 ; smoother resonance than Rev 1. Classic : the 12 dB/oct high-pass of older projects.",
+              { "Classic 12 dB/oct", "K-2 Rev 2  (default)" }, &p.hpfModel },
             { "MPE MODE", "On : each note has its own pressure, slide (CC74) and pitch bend (channel 1 = master). Hydrasynth and Osmose CE : MPE mode.",
               { "Off  (standard MIDI)", "On  (MPE, channels 2-16)" }, &p.mpeOn },
             { "MPE BEND RANGE", "Must match the keyboard (MPE default: 48 semitones).",

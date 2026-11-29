@@ -2,6 +2,11 @@
 
 Le plus récent en haut (v2 et suivantes ; la v1 n'est pas documentée). L'état actuel du plugin est décrit dans le README.
 
+## v9 (HPF façon K-2 Rev 2)
+- **HPF façon Behringer K-2 Rev 2** (nouveau défaut ; SETTINGS > HPF MODEL garde l'ancien 12 dB/oct) : passe-haut à 6 dB/octave mesuré sur un K-2 réglé en Rev 2 (MS-20 de la version suivante) : pic +0,7 / +4,4 / +8 / +13,5 / +25 dB pour PEAK 20 à 100 %, montée plus progressive que la Rev 1 d'Orage. Même course du potard.
+- Les VCO de Zephyr ne changent pas (le côté DCO propre est voulu).
+- Anciens projets à l'identique (ancien HPF) ; presets d'usine : +0,1 dB en médiane sur 55 presets ; seul Gossamer (qui utilise le HPF) change : +1,4 dB, plus chaud (la pente douce laisse passer plus de bas).
+
 ## v8 (orgues, finitions visuelles)
 - **Nouvelle catégorie Organ** (5 presets, ajoutés après les synthés : les numéros de Program Change existants ne bougent pas) : Velvet Drawbars (16' 8' 4' ronds, cabine lente), Chapel Glow (petit orgue de chapelle, longue reverb), Combo '66 (orgue à transistors, vibrato), Gospel Swirl (8' + quinte, percussion, lampe à l'aftertouch), Tape Harmonium (harmonium sur cassette TAPE). Cabine par phaser + ensemble, **molette = cabine rapide**. Volumes calés au banc sur les Keys / Bells, aucun clic ni écrêtage. Silk Organ reste dans Keys / Bells ; Tine Piano et Wurli Gold (pianos électriques) rejoignent Organ (même son, même numéro).
 - Menu du clic droit : « Réassigner MIDI » s'affichait « RÃ©assigner » (accent mal converti).

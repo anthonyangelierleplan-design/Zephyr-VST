@@ -5,6 +5,7 @@ Le plus récent en haut (v2 et suivantes ; la v1 n'est pas documentée). L'état
 ## v10 (FM de filtre propre avec un LFO rapide)
 - **LFO rapide sur le filtre** : au-dessus d'une centaine de Hz, le cutoff n'était recalculé que tous les 16 échantillons (3 à 24 points par cycle du LFO) : un escalier qui crépitait au lieu de donner une « FM de filtre ». Maintenant la cadence suit le LFO le plus rapide réellement branché (au moins ~96 points par cycle, jusqu'à chaque échantillon à 1 kHz). Mesuré au banc (LFO 2 à fond, PEAK 0,7) : l'erreur dans les aigus baisse de 20 à 30 dB (MS-10 à 610 Hz : -22 -> -52 dB ; SEM à 140 Hz : -28 -> -62 dB). Avec un LFO lent ou débranché, rien ne change (ni le son ni le processeur).
 - **Vitesse des LFO continue** : le potard avançait par crans de 0,001, soit des sauts de 1 % de vitesse (10 Hz à 1 kHz). Les anciens réglages se rouvrent à l'identique.
+- **Animation du S&H juste** : l'écran du LFO montre les valeurs réellement tirées, une marche par cycle, à la vraie vitesse (avant : 4 marches inventées par cycle).
 
 ## v9 (HPF façon K-2 Rev 2)
 - **HPF façon Behringer K-2 Rev 2** (nouveau défaut ; SETTINGS > HPF MODEL garde l'ancien 12 dB/oct) : passe-haut à 6 dB/octave mesuré sur un K-2 réglé en Rev 2 (MS-20 de la version suivante) : pic +0,7 / +4,4 / +8 / +13,5 / +25 dB pour PEAK 20 à 100 %, montée plus progressive que la Rev 1 d'Orage. Même course du potard.

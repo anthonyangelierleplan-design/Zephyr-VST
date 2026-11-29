@@ -779,7 +779,9 @@ public:
                 for (const auto& sl : P.slot) if (sl.src == MsLfo1 + i && sl.dst > 0 && sl.amt != 0.f) used = true;
                 if (used) fastest = std::max (fastest, lfoHz[i]);
             }
-            kCtl = fastest > 700.f ? 2 : (fastest > 350.f ? 4 : (fastest > 160.f ? 8 : 16));
+            // v10 : au moins ~96 calculs par cycle du LFO le plus rapide (avant : 3 a 24 au-dessus de 100 Hz -> escalier sur le cutoff = crepitement au lieu d'une FM de filtre propre)
+            kCtl = 16;
+            while (kCtl > 1 && fs / ((float) kCtl * std::max (fastest, 1e-3f)) < 96.f) kCtl /= 2;
         }
         for (int pos = 0; pos < n; pos += kCtl)
         {

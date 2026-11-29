@@ -205,6 +205,7 @@ const std::vector<SynDef>& synDefs()
     }();
     return defs;
 }
+static bool isLfoRate (const juce::String& id) { return id.startsWith ("s_l") && id.endsWith ("Rate") && id.length() == 8; }   // s_l1Rate .. s_l4Rate
 void addSynthParams (juce::AudioProcessorValueTreeState::ParameterLayout& l)
 {
     for (const auto& d : synDefs())
@@ -212,7 +213,7 @@ void addSynthParams (juce::AudioProcessorValueTreeState::ParameterLayout& l)
         const juce::ParameterID pid { d.id, 1 };
         if (d.kind == kBool)        l.add (std::make_unique<juce::AudioParameterBool> (pid, d.name, d.def > 0.5f));
         else if (d.kind == kChoice) l.add (std::make_unique<juce::AudioParameterChoice> (pid, d.name, juce::StringArray::fromTokens (d.choices, "|", ""), (int) d.def));
-        else                        l.add (std::make_unique<juce::AudioParameterFloat> (pid, d.name, juce::NormalisableRange<float> (d.mn, d.mx, 0.001f), d.def));
+        else                        l.add (std::make_unique<juce::AudioParameterFloat> (pid, d.name, juce::NormalisableRange<float> (d.mn, d.mx, isLfoRate (d.id) ? 0.f : 0.001f), d.def));   // v10 : vitesse des LFO continue (le cran de 0,001 = sauts de 1 %, 10 Hz a 1 kHz)
     }
 }
 #endif

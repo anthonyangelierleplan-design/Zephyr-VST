@@ -709,6 +709,7 @@ public:
     }
     void setChord (const int* iv, int n) { chordN = std::max (0, std::min (6, n)); for (int i = 0; i < chordN; ++i) chord[i] = iv[i]; }
     std::atomic<float> shownPh[kLfos] {}, shownSh[kLfos] {}; std::atomic<bool> shownLive[kLfos] {};   // v7 : LFO pour l'affichage (ecrit par l'audio, lu par l'interface)
+    std::atomic<float> shownFc { 1000.f }, shownRes {}, shownFh { 25.f }, shownHRes {}, shownMorph {}; std::atomic<bool> shownFltLive { false };   // v10 : filtre reel (courbe animee)
     float lfoLive (int i) const { return lfoWave (gPhase[i], P.lfo[i].wave, gCur[i]); }   // valeur courante d'un LFO global (affichage des anneaux)
     float lfoHz (int i) const { return hz (i); }                       // cadence de l'arpegiateur = LFO 2
     void setHost (double bpmIn) { bpm = bpmIn > 20.0 ? (float) bpmIn : 120.f; }
@@ -773,7 +774,9 @@ public:
     {
         for (int i = 0; i < n; ++i) { L[i] = 0.f; R[i] = 0.f; }
         // LFO globaux (voix sans retrig)
-        const float lfoHz[kLfos] = { hz (0) * std::pow (2.f, 3.f * fxOut[42]), hz (1) * std::pow (2.f, 3.f * fxOut[43]), hz (2) * std::pow (2.f, 3.f * fxOut[44]), hz (3) * std::pow (2.f, 3.f * fxOut[45]) };   // vitesse des LFO modulable (matrice, +/-3 octaves)
+        // v10 : vitesse des LFO modulable sur toute la course du potard (100 % = de 0,05 Hz a 1000 Hz, comme l'anneau l'indique ; avant : +/-3 octaves seulement)
+        auto lfoMod = [this] (int i) { return std::min (1000.f, std::max (0.05f, hz (i) * std::pow (20000.f, fxOut[42 + i]))); };
+        const float lfoHz[kLfos] = { lfoMod (0), lfoMod (1), lfoMod (2), lfoMod (3) };
         {   // LFO rapides : la modulation est echantillonnee plus finement (16 -> 2 echantillons) pour qu'un LFO a quelques centaines de Hz reste une vraie onde et non un escalier
             float fastest = 0.f;
             for (int i = 0; i < kLfos; ++i)
@@ -824,6 +827,12 @@ public:
             for (auto& v : voices)
                 if (v.active) renderVoice (v, L + pos, R + pos, len, lfoHz, dt);
         }
+        {   // v10 : filtre reel de la note la plus recente, pour la courbe animee (LFO, enveloppe, matrice, suivi de clavier)
+            const Voice* nv = nullptr;
+            for (const auto& v : voices) if (v.active && (nv == nullptr || v.age > nv->age)) nv = &v;
+            if (nv != nullptr) { shownFc.store (nv->shFc, std::memory_order_relaxed); shownRes.store (nv->shRes, std::memory_order_relaxed); shownFh.store (nv->shFh, std::memory_order_relaxed); shownHRes.store (nv->shHRes, std::memory_order_relaxed); shownMorph.store (nv->shMorph, std::memory_order_relaxed); }
+            shownFltLive.store (nv != nullptr, std::memory_order_relaxed);
+        }
         for (int i = 0; i < kLfos; ++i)                                         // v7 : position des LFO pour l'affichage anime (RETRIG : la voix la plus recente)
         {
             float ph = gPhase[i], sh = gCur[i]; bool live = true;
@@ -871,6 +880,7 @@ private:
     {
         bool active = false; int note = 60; float vel = 1.f; uint64_t age = 0;
         bool gated = false, raw = false; int slot = -1; float uniCents = 0.f, uniPan = 0.f, gainV = 1.f;
+        float shFc = 1000.f, shRes = 0.f, shFh = 25.f, shHRes = 0.f, shMorph = 0.f;   // v10 : filtre reel de la voix (courbe animee)
         sy::Env aenv, fenv, e2, e3; float pitch = 60.f, ph1 = 0.f, ph2 = 0.f, prev1 = 0.f, prev2 = 0.f, fmT = 0.f;
         sy::Hp hp; sy::HpK2 hk; sy::Ms10 ms; sy::Cem3320 cem; sy::SemCkt sck; sy::ProphetSsm pro; bool subFlip = false; float fmK = 1.f; float pat = 0.f, pat1 = 0.f, patS = 0.f, nBend = 0.f, nBendS = 0.f, slide = 0.f, rndv = 0.f; float xPrev = 0.f, drvLp = 0.f; sy::OverVar osF, osD, osV; float dl1 = 0.f, dl2 = 0.f, dls = 0.f, ac1x = 0.f, ac1y = 0.f, ac2x = 0.f, ac2y = 0.f; sy::HalfBand<23> dsA; sy::HalfBand<15> dsB; bool cInit = false; float c0[20] {}; float lph[kLfos] {}, lfade[kLfos] {}, lsh[kLfos] {}, lcur[kLfos] {}; float envM[9] {};     // envM : modulation des enveloppes (bloc precedent)
     };
@@ -1174,6 +1184,7 @@ private:
         const float hRes = std::min (1.f, std::max (0.f, P.hpfRes + md[MdHpfReso] * 0.5f));
         const float kK2 = sy::HpK2::kOf (hRes, kHpfRev), satK2 = sy::HpK2::satOf (hRes);
         const float morph = std::min (1.f, std::max (0.f, P.semMorph + md[MdMorph] * 0.5f));
+        v.shFc = lpfHz; v.shRes = res; v.shFh = hpfHz; v.shHRes = hRes; v.shMorph = morph;     // v10 : pour la courbe du filtre en direct
         const float gMaxL = std::tan (3.14159265f * 0.45f);
         const float gL = std::tan (3.14159265f * lpfHz / fs), gH = std::tan (3.14159265f * std::min (hpfHz, 0.45f * fs) / fs);
         const float kL = 2.f * std::pow (1.f - res, 1.35f) - 0.12f * res, kH = 2.f * std::pow (1.f - hRes, 1.5f) + 0.02f;

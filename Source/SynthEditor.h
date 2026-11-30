@@ -30,7 +30,7 @@ private:
 juce::Rectangle<float> drawBezel (juce::Graphics& g, juce::Rectangle<float> b);
 
 // Vue animee : se redessine toute seule des qu'un des reglages lus change (courbes qui bougent avec les potards)
-class LiveView : public juce::Component, private juce::Timer
+class LiveView : public juce::Component, protected juce::Timer
 {
 public:
     LiveView (juce::AudioProcessorValueTreeState& a, std::vector<juce::String> ids) : apvts (a), pids (std::move (ids)) { startTimerHz (20); }
@@ -40,7 +40,8 @@ protected:
     juce::AudioProcessorValueTreeState& apvts;
     std::vector<juce::String> pids;
 private:
-    void timerCallback() override { float h = 0.f; for (size_t i = 0; i < pids.size(); ++i) h += v ((int) i) * (float) (i * 37 + 11); if (h != last) { last = h; repaint(); } }
+    virtual float extraHash() const { return 0.f; }                    // v10 : valeurs vivantes (filtre reel) qui doivent aussi faire redessiner
+    void timerCallback() override { float h = extraHash(); for (size_t i = 0; i < pids.size(); ++i) h += v ((int) i) * (float) (i * 37 + 11); if (h != last) { last = h; repaint(); } }
     float last = -1.f;
 };
 
@@ -48,6 +49,9 @@ private:
 class FilterView : public LiveView
 {
 public:
+    const zephyr::Synth* syn = nullptr;                                 // v10 : si une note joue, la courbe suit le filtre reel
+    void fastRefresh() { startTimerHz (30); }
+    float extraHash() const override { return (syn != nullptr && syn->shownFltLive.load()) ? syn->shownFc.load() * 0.001f + syn->shownRes.load() * 3.f + syn->shownFh.load() * 0.0007f + syn->shownHRes.load() * 5.f + syn->shownMorph.load() * 7.f + 1.f : 0.f; }
     explicit FilterView (juce::AudioProcessorValueTreeState& a) : LiveView (a, { "s_ftype", "s_lpf", "s_lpfRes", "s_hpf", "s_hpfRes", "s_semMorph", "s_drive", "s_fltEnv", "s_key" }) {}
     void paint (juce::Graphics&) override;
 };

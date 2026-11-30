@@ -481,7 +481,10 @@ void FilterView::paint (juce::Graphics& g)
 {
     const auto b = drawBezel (g, getLocalBounds().toFloat());
     const juce::Colour ink = juce::Colour (look::T().scope);
-    const int type = juce::roundToInt (v (0)); const float lpf = v (1), res = v (2), hpf = v (3), hres = v (4), morph = v (5);
+    const int type = juce::roundToInt (v (0)); float lpf = v (1), res = v (2), hpf = v (3), hres = v (4), morph = v (5);
+    float fcLive = -1.f, fhLive = -1.f;
+    if (syn != nullptr && syn->shownFltLive.load())                                   // v10 : une note joue : la courbe suit le filtre reel (LFO, enveloppe, matrice)
+    { fcLive = syn->shownFc.load(); fhLive = syn->shownFh.load(); res = syn->shownRes.load(); hres = syn->shownHRes.load(); morph = syn->shownMorph.load(); }
     g.saveState(); g.reduceClipRegion (b.toNearestInt());
     const float f0 = 20.f, f1 = 20000.f, dbLo = -42.f, dbHi = 24.f;
     auto X = [&] (float hz) { return b.getX() + b.getWidth() * std::log (hz / f0) / std::log (f1 / f0); };
@@ -491,7 +494,7 @@ void FilterView::paint (juce::Graphics& g)
     for (float db : { -36.f, -24.f, -12.f, 0.f, 12.f }) g.drawHorizontalLine ((int) Y (db), b.getX(), b.getRight());
     g.setColour (ink.withAlpha (0.28f)); g.drawHorizontalLine ((int) Y (0.f), b.getX(), b.getRight());
     using C = std::complex<float>;
-    const float fc = 25.f * std::pow (720.f, lpf), fh = 25.f * std::pow (600.f, hpf);
+    const float fc = fcLive > 0.f ? fcLive : 25.f * std::pow (720.f, lpf), fh = fhLive > 0.f ? fhLive : 25.f * std::pow (600.f, hpf);
     const float qL = type == 0 ? 0.6f + std::pow (res, 1.6f) * 9.f : (type == 2 ? 0.55f + std::pow (res, 1.5f) * 7.f : 0.f);
     const float qH = 0.6f + std::pow (hres, 1.6f) * 7.f;
     juce::Path p; const int n = juce::jmax (8, (int) b.getWidth());
@@ -513,7 +516,7 @@ void FilterView::paint (juce::Graphics& g)
         { const float dN = juce::jlimit (0.f, 1.f, v (6)); const C sE (0.f, hz / 1200.f); H *= C (1.f) + C (4.5f * dN) * (sE / (C (1.f) + sE));      // DRIVE : accent des aigus avant le filtre
           if (type == 1) H *= 1.f + res * (1.2f + 2.3f * dN);
           if (type == 3) H *= 0.75f + zephyr::sy::proResLaw (res) * (0.4f + 1.6f * dN); }                                                                                   // Ladder : le drive compense la perte de graves due au PEAK
-        if (hpf > 0.005f) { const C sh (0.f, hz / fh); H *= (sh * sh) / (sh * sh + sh / qH + C (1.f)); }
+        if (hpf > 0.005f || fhLive > 30.f) { const C sh (0.f, hz / fh); H *= (sh * sh) / (sh * sh + sh / qH + C (1.f)); }
         const float db = 20.f * std::log10 (std::abs (H) + 1e-6f);
         const float px = b.getX() + (float) i, py = Y (db);
         if (i == 0) p.startNewSubPath (px, py); else p.lineTo (px, py);
@@ -990,7 +993,7 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
         auto* d = knob (*u, "s_key", "KEY TRACK"); auto* lf = knob (*u, "s_fltLfo", "LFO 2"); auto* mo = knob (*u, "s_semMorph", "SEM MORPH");
         auto* hc = knob (*u, "s_hpf", "HP CUTOFF"); auto* hr = knob (*u, "s_hpfRes", "HP PEAK");
         auto* ft = selector (*u, "s_ftype", juce::StringArray { "MS-10", "LADDER CEM3320", "SEM", "PROPHET" });
-        auto fv = std::make_unique<FilterView> (proc.apvts); auto* fvp = fv.get(); u->addAndMakeVisible (*fv); owned.push_back (std::move (fv));
+        auto fv = std::make_unique<FilterView> (proc.apvts); fv->syn = &proc.synth; fv->fastRefresh(); auto* fvp = fv.get(); u->addAndMakeVisible (*fv); owned.push_back (std::move (fv));
         u->layoutFn = [=] (juce::Rectangle<int> r)
         {
             ft->setBounds (r.getX(), r.getY(), r.getWidth(), 32);

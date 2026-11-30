@@ -1294,6 +1294,7 @@ juce::ValueTree ZephyrAudioProcessor::captureState()
     state.setProperty ("bypass", (int) engine.bypassMask.load(), nullptr);
     state.setProperty ("presetName", presetName, nullptr);
     { juce::String mn; for (int k = 0; k < 8; ++k) mn << macroName (k).replace ("|", "/") << "|"; state.setProperty ("macroNames", mn, nullptr); }   // v10 : noms des macros
+    state.setProperty ("lfoRate30", 1, nullptr);                          // v10 : echelle de la modulation de vitesse des LFO
     state.setProperty ("knobs10", 1, nullptr);                             // v10 : courbe du NOISE et SYMMETRY du wavefolder (un projet d'avant est converti au chargement)
     state.setProperty ("category", presetCategory, nullptr);
     state.setProperty ("hdr", headerScope.load(), nullptr);
@@ -1475,6 +1476,18 @@ void ZephyrAudioProcessor::applyState (juce::ValueTree state)
             amtN.setProperty ("value", std::fabs (amt), nullptr);
             juce::ValueTree d ("PARAM"); d.setProperty ("id", b + "Dir", nullptr); d.setProperty ("value", dir, nullptr);
             state.appendChild (d, nullptr);
+        }
+    }
+    if (! state.hasProperty ("lfoRate30"))                                 // v10 : la modulation de vitesse des LFO couvre toute la course du potard : un projet d'avant garde la meme profondeur
+    {
+        for (int sl = 1; sl <= 16; ++sl)
+        {
+            juce::ValueTree dN, aN;
+            for (auto c : state)
+                if (c.hasProperty ("id")) { const auto id = c.getProperty ("id").toString(); if (id == "s_slot" + juce::String (sl) + "Dst") dN = c; else if (id == "s_slot" + juce::String (sl) + "Amt") aN = c; }
+            if (! dN.isValid() || ! aN.isValid()) continue;
+            const int d = juce::roundToInt ((float) dN.getProperty ("value", 0.0));
+            if (d >= zephyr::MdLfo1Rate && d <= zephyr::MdLfo4Rate) aN.setProperty ("value", (double) aN.getProperty ("value", 0.0) * 0.21, nullptr);
         }
     }
     if (! state.hasProperty ("knobs10"))                                   // v10 : projet d'avant : NOISE (courbe au carre) et SYMMETRY (decalage constant) gardent le meme son

@@ -836,9 +836,9 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
                     for (juce::Component* c : { (juce::Component*) dirSeg, (juce::Component*) octSeg, (juce::Component*) t5, (juce::Component*) t6 }) c->setVisible (false);
                     for (auto* t : { t1, t4 }) t->size = 12.f;
                     t1->text = "MODE";
-                    t1->setBounds (x, y, w, 15); on->setBounds (x, y + 18, w, 44); y += 74;
+                    t1->setBounds (x, y, w, 15); on->setBounds (x, y + 18, w, 42); y += 70;
                     dir->setVisible (md == 1); oct->setVisible (md == 1);                // ARP : deux gros potards crantes
-                    if (md == 1) { const int dw = (int) ((float) w * 0.56f); dir->setBounds (x - 4, y, dw, 176); oct->setBounds (x + dw, y, w - dw, 176); y += 184; }
+                    if (md == 1) { const int dw = (int) ((float) w * 0.58f); dir->setBounds (x - 6, y, dw + 6, 170); oct->setBounds (x + dw, y, w - dw, 170); y += 176; }
                     const bool play = md != 0;
                     t4->setVisible (play); hold->setVisible (play && md != 3); thru->setVisible (play && md != 3); free->setVisible (play);
                     if (play)
@@ -884,14 +884,14 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
             refreshers.push_back ([=] { dimmed (rate, paramInt (proc.apvts, "s_arpSync") == 0); });
             u->layoutFn = [=] (juce::Rectangle<int> r)
             {
-                if (modern::on)                                                   // v10 : horloge sur une ligne (division + potards) ; LANES : sans GATE ni CHANCE (pas de notes)
+                if (modern::on)                                                   // v10 : horloge compacte : division en haut, potards dessous ; LANES : sans GATE ni CHANCE (pas de notes)
                 {
                     const int md = (paramInt (proc.apvts, "s_arpType") == 2 ? 3 : paramInt (proc.apvts, "s_arpType") == 1 ? 2 : (paramInt (proc.apvts, "s_arpOn") != 0 ? 1 : 0));
-                    ts->setBounds (r.getX(), r.getY(), 120, 10); sync->setBounds (r.getX(), r.getY() + 14, 128, 28);
+                    ts->setBounds (r.getX(), r.getY(), 120, 10); sync->setBounds (r.getX(), r.getY() + 13, r.getWidth(), 26);
                     chance->setVisible (md != 3); gate->setVisible (md != 3);
                     std::vector<KnobUnit*> ks { rate, swing }; if (md != 3) { ks.push_back (gate); ks.push_back (chance); }
-                    const int x0 = r.getX() + 136, cw = (r.getRight() - x0) / 4;
-                    int x = x0; for (auto* k : ks) { k->setBounds (x, r.getY() - 2, cw, r.getHeight() + 2); x += cw; }
+                    const int cw = r.getWidth() / 4, ky = r.getY() + 44;
+                    int x = r.getX(); for (auto* k : ks) { k->setBounds (x, ky, cw, r.getBottom() - ky); x += cw; }
                     return;
                 }
                 ts->setBounds (r.getX(), r.getY(), 80, 10); sync->setBounds (r.getX(), r.getY() + 12, 150, 28);
@@ -1043,7 +1043,7 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
                 u->title = modern::on ? juce::String ("MODULATION LANES  (each drives any destination, with its own length)") : u->title;
                 if (modern::on)                                                   // v10 : pistes utilisees seulement, compactes : pas presque carres
                 {
-                    const int rh = 100;                                             // v10 : deux lignes par piste : reglages en haut, grandes cases en dessous
+                    const int rh = 110;                                             // v10 : deux lignes par piste : reglages en haut, grandes cases en dessous
                     int row = 0;
                     for (int i = 0; i < kLanes; ++i)
                     {
@@ -1063,8 +1063,8 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
                         l.len->setBounds (x + 370, y0 + 8, 104, 22); l.rnd->setBounds (x + 480, y0 + 8, 62, 22); l.clr->setBounds (x + 548, y0 + 8, 62, 22);
                         (*xs)[(size_t) i]->setBounds (right - 30, y0 + 9, 26, 16);
                         const int ry = y0 + 34, rH = rh - 40;
-                        int ex = x;
-                        if (cont) { l.amt->setBounds (x - 4, ry - 4, 62, rH + 6); l.glide->setBounds (x + 58, ry - 4, 62, rH + 6); ex = x + 124; }
+                        l.amt->setBounds (x - 4, ry - 4, 62, rH + 6); l.glide->setBounds (x + 58, ry - 4, 62, rH + 6);
+                        const int ex = x + 124;                                          // v10 : meme depart pour toutes les pistes (cases alignees, quel que soit le type)
                         l.ed->setBounds (ex, ry, right - ex, rH);
                     }
                     addB->setEnabled (row < kLanes);
@@ -1453,12 +1453,13 @@ void SynthPanel::resized()
             x += w + gap;
         }
     };
-    if (page == 1 && modern::on)                                          // v10 : colonne MODE / reglages + horloge compacte a gauche ; grille et pistes a droite (LANES : les pistes prennent toute la hauteur)
+    if (page == 1 && modern::on)                                          // v10 : colonne etroite (300 px), modules a la hauteur de leur contenu ; grille et pistes a droite (LANES : les pistes prennent toute la hauteur)
     {
         const int md = (paramInt (proc.apvts, "s_arpType") == 2 ? 3 : paramInt (proc.apvts, "s_arpType") == 1 ? 2 : (paramInt (proc.apvts, "s_arpOn") != 0 ? 1 : 0));
-        const int lw = 420, rx = 10 + lw + gap, rw = W - 10 - rx, clockH = 126;
-        units[0]->fullHeight = getHeight() - clockH - gap; units[0]->setBounds (10, 0, lw, units[0]->fullHeight);
-        units[1]->fullHeight = clockH; units[1]->setBounds (10, getHeight() - clockH, lw, clockH);
+        const int lw = 300, rx = 10 + lw + gap, rw = W - 10 - rx, clockH = 160;
+        const int arpH = 38 + 74 + (md == 1 ? 184 + 128 : 0) + (md != 0 ? 62 + 42 : 0);
+        units[0]->fullHeight = arpH; units[0]->setBounds (10, 0, lw, arpH);
+        units[1]->fullHeight = clockH; units[1]->setBounds (10, arpH + gap, lw, clockH);
         units[2]->setVisible (md != 3);
         const int ly = md == 3 ? 0 : 158;
         units[2]->fullHeight = 150; units[2]->setBounds (rx, 0, rw, 150);

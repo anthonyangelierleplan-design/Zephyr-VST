@@ -243,6 +243,7 @@ private:
     std::unique_ptr<SynthPanel> synthPanel, arpPanel;
     std::unique_ptr<MatrixDrawer> matrix;
     std::unique_ptr<MatrixPage> matrixPage;
+    std::unique_ptr<juce::Component> settingsPage;   // v10 : onglet SETTINGS
     WoodFrame wood;
     juce::TextButton synthTab { "SYNTH" }, arpTab { "ARP" }, fxTab { "EFFECTS" }, matrixBtn { "MATRIX" };
     juce::ComponentBoundsConstrainer constrainer;

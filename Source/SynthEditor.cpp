@@ -40,7 +40,7 @@ void fillGrouped (juce::ComboBox& cb, const std::vector<Fam>& fams, const char* 
 const std::vector<Fam>& srcFamilies()
 {
     static const std::vector<Fam> f { { "LFO", { MsLfo1, MsLfo2, MsLfo3, MsLfo4 } }, { "MACROS", { MsMac1, MsMac2, MsMac3, MsMac4, MsMac5, MsMac6, MsMac7, MsMac8 } },
-                                      { "ENVELOPES", { MsEnv, MsAmpEnv } }, { "PERFORMANCE", { MsVel, MsWheel, MsKey, MsChanAT, MsPolyAT } }, { "RANDOM", { MsRandom } },
+                                      { "ENVELOPES", { MsEnv, MsAmpEnv, MsEnv3 } }, { "PERFORMANCE", { MsVel, MsWheel, MsKey, MsChanAT, MsPolyAT } }, { "RANDOM", { MsRandom } },
                                       { "ARP LANES", { MsArp1, MsArp2, MsArp3, MsArp4, MsArp5, MsArp6, MsArp7, MsArp8 } } };
     return f;
 }
@@ -719,18 +719,19 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
                 for (juce::Component* c : { (juce::Component*) dir, (juce::Component*) oct }) c->setVisible (! modern::on);
                 if (modern::on)                                                   // v10 : une colonne, de haut en bas : mode, direction, octaves, jeu, POLY
                 {
-                    const int x = r.getX(), w = r.getWidth(); int y = r.getY();
-                    t1->setBounds (x, y, w, 10); on->setBounds (x, y + 12, w, 40); y += 62;
-                    t5->setBounds (x, y, w, 10); dirSeg->setBounds (x, y + 12, w, 38); y += 60;
-                    t6->setBounds (x, y, w, 10); octSeg->setBounds (x, y + 12, juce::jmin (w, 240), 34); y += 56;
-                    t4->setBounds (x, y, w, 10);
+                    const int x = r.getX(), w = r.getWidth(); int y = r.getY() + 2;
+                    for (auto* t : { t1, t4, t5, t6, tp }) t->size = 12.f;               // v10 : intitules plus grands (lisibilite)
+                    t1->setBounds (x, y, w, 15); on->setBounds (x, y + 18, w, 42); y += 70;
+                    t5->setBounds (x, y, w, 15); dirSeg->setBounds (x, y + 18, w, 42); y += 70;
+                    t6->setBounds (x, y, w, 15); octSeg->setBounds (x, y + 18, juce::jmin (w, 260), 38); y += 66;
+                    t4->setBounds (x, y, w, 15);
                     const int bw = w / 3;
-                    hold->setBounds (x, y + 12, bw - 4, 32); free->setBounds (x + bw, y + 12, bw - 4, 32); thru->setBounds (x + 2 * bw, y + 12, w - 2 * bw, 32); y += 54;
+                    hold->setBounds (x, y + 18, bw - 4, 34); free->setBounds (x + bw, y + 18, bw - 4, 34); thru->setBounds (x + 2 * bw, y + 18, w - 2 * bw, 34); y += 62;
                     trip->setVisible (paramInt (proc.apvts, "s_arpTriplet") != 0);
                     if (trip->isVisible()) { trip->setBounds (x, y, w / 2 - 4, 32); tap->setBounds (x + w / 2 + 4, y, w - w / 2 - 4, 32); }
                     else tap->setBounds (x, y, w, 32);
                     y += 44;
-                    tp->setBounds (x, y, 180, 10);
+                    tp->setBounds (x, y, 180, 15);
                     shift->setBounds (x, y + 12, 90, r.getBottom() - y - 12); clus->setBounds (x + 90, y + 12, 90, r.getBottom() - y - 12);
                     return;
                 }
@@ -817,6 +818,7 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
                 rec->setBounds (r.getX() + 164, r.getY() + 12, 74, 28); rest->setBounds (r.getX() + 244, r.getY() + 14, 70, 24);
                 tie->setBounds (r.getX() + 164, r.getY() + 46, 74, 22); back->setBounds (r.getX() + 244, r.getY() + 46, 70, 22);
                 chd->setBounds (r.getX() + 164, r.getY() + 74, 150, 26);
+                t2->setVisible (! modern::on);                                    // v10 : texte d'aide retire en nouvelle interface
                 t2->setBounds (r.getX(), r.getY() + 74, 156, 34);
                 if (modern::on)                                                   // v10 : pas presque carres (hauteur des cases ~ largeur)
                 {
@@ -1022,6 +1024,7 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
         u->layoutFn = [=] (juce::Rectangle<int> r)
         {
             const bool on = proc.apvts.getRawParameterValue ("s_envLink")->load() > 0.5f;
+            lk->setVisible (on);                                              // v10 : plus de LINK (ENV 3 libre dans la matrice) ; le bouton ne reste que pour un ancien projet qui l'utilise, pour pouvoir le couper
             lk->setBounds (r.getX(), r.getY() + 2, 124, 22);
             evp->setVisible (! on); dst->setVisible (on); amt->setVisible (on);
             const auto side = juce::Rectangle<int> (r.getX(), r.getY() + 28, 124, r.getHeight() - 30);
@@ -1230,6 +1233,7 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
         {
             on->setBounds (r.getX(), r.getY(), r.getWidth(), 38);
             place (r.withTrimmedTop (46).withTrimmedBottom (14), { rt, gt }, 0, r.getWidth() / 2);
+            tgp->setVisible (! modern::on);                                       // v10 : texte d'aide retire en nouvelle interface
             tgp->setBounds (r.getX(), r.getBottom() - 12, r.getWidth(), 12);
         };
     }
@@ -1303,8 +1307,8 @@ void SynthPanel::resized()
     if (page == 1 && modern::on)                                          // v10 (nouvelle interface) : colonne ARP / horloge a gauche, grille et pistes a droite
     {
         const int lw = 420, rx = 10 + lw + gap, rw = W - 10 - rx;
-        units[0]->fullHeight = 470; units[0]->setBounds (10, 0, lw, 470);
-        units[1]->fullHeight = getHeight() - 478; units[1]->setBounds (10, 478, lw, getHeight() - 478);
+        units[0]->fullHeight = 500; units[0]->setBounds (10, 0, lw, 500);
+        units[1]->fullHeight = getHeight() - 508; units[1]->setBounds (10, 508, lw, getHeight() - 508);
         units[2]->fullHeight = 150; units[2]->setBounds (rx, 0, rw, 150);
         units[3]->fullHeight = getHeight() - 158; units[3]->setBounds (rx, 158, rw, getHeight() - 158);
         paintFacade (tex, W, getHeight(), false);
@@ -1396,7 +1400,7 @@ juce::Colour srcColour (int s)
 {
     if (s >= MsLfo1 && s <= MsLfo4) return juce::Colour (0xff3aa0d8);
     if ((s >= MsMac1 && s <= MsMac4) || (s >= MsMac5 && s <= MsMac8)) return juce::Colour (0xffe3b23a);
-    if (s == MsEnv || s == MsAmpEnv) return juce::Colour (0xff53b86a);
+    if (s == MsEnv || s == MsAmpEnv || s == MsEnv3) return juce::Colour (0xff53b86a);
     if (s == MsRandom) return juce::Colour (0xffe6e4da);
     if (s >= MsArp1 && s <= MsArp8) return juce::Colour (0xffc05ad8);
     if (s > 0) return juce::Colour (0xffd8482a);
@@ -1448,7 +1452,7 @@ void drawSrcCurve (juce::Graphics& g, juce::Rectangle<float> r, int s, const zep
         {
             const float u = (float) k / (float) n;
             float v = 0.f;
-            if (s == MsEnv || s == MsAmpEnv) v = u < 0.12f ? -0.8f + 1.6f * u / 0.12f : (u < 0.4f ? 0.8f - 0.9f * (u - 0.12f) / 0.28f : (u < 0.8f ? -0.1f : -0.1f - 0.7f * (u - 0.8f) / 0.2f));
+            if (s == MsEnv || s == MsAmpEnv || s == MsEnv3) v = u < 0.12f ? -0.8f + 1.6f * u / 0.12f : (u < 0.4f ? 0.8f - 0.9f * (u - 0.12f) / 0.28f : (u < 0.8f ? -0.1f : -0.1f - 0.7f * (u - 0.8f) / 0.2f));
             else if (s == MsVel || s == MsKey) v = -0.8f + 1.6f * std::pow (u, 0.6f);
             else if (s == MsChanAT || s == MsPolyAT) v = -0.8f + 1.6f * u * u;
             else if (s == MsWheel) v = -0.8f + 1.6f * u;
@@ -1610,7 +1614,7 @@ struct MatrixPage::Tile : public juce::Component
 {
     Tile (MatrixPage& p, int s, const char* nm) : page (p), src (s), name (nm) {}
     bool isLfo() const { return src >= MsLfo1 && src <= MsLfo4; }
-    bool busy() const { return src == MsAmpEnv && rawOf (page.proc.apvts, "s_envLink") < 0.5f; }     // ENV 2 occupee par le volume (LINK off)
+    bool busy() const { return false; }
     void paint (juce::Graphics& g) override
     {
         const auto b = getLocalBounds().toFloat().reduced (1.f);
@@ -1666,7 +1670,7 @@ struct MatrixPage::RouteTags : public juce::Component
             g.setColour (col.brighter (0.35f)); g.drawText (t, x, 0, tw, getHeight(), juce::Justification::centred, false);
             x += tw + 6; any = true;
         }
-        if (! any) { g.setFont (plain (10.f)); g.setColour (inkDim()); g.drawText (juce::String ("no route yet : pick ") + kModSrcNames[page.selectedSrc()] + " as a source above", getLocalBounds(), juce::Justification::centredLeft, false); }
+        if (! any && ! modern::on) { g.setFont (plain (10.f)); g.setColour (inkDim()); g.drawText (juce::String ("no route yet : pick ") + kModSrcNames[page.selectedSrc()] + " as a source above", getLocalBounds(), juce::Justification::centredLeft, false); }
     }
     MatrixPage& page;
 };
@@ -1690,22 +1694,18 @@ struct MatrixPage::BigCurve : public juce::Component
         if (s == MsVel) { const int c = juce::roundToInt (rawOf (a, "s_velCurve")); plot ([c] (float u) { return c == 1 ? u : std::pow (u, c == 0 ? 0.6f : 1.8f); }); note = "how hard you play  >  modulation"; }
         else if (s == MsChanAT || s == MsPolyAT) { plot ([this] (float u) { return page.proc.atShape (u); }); note = "key pressure  >  modulation"; }
         else if (s == MsWheel) { plot ([] (float u) { return u; }); note = "mod wheel position  >  modulation"; }
-        else if (s == MsAmpEnv)
-        {
-            if (rawOf (a, "s_envLink") < 0.5f)
-            {
-                g.setColour (look::print.withAlpha (0.8f)); g.setFont (bold (12.f));
-                g.drawFittedText ("ENV 2 is driving the volume.\nTurn LINK on : the filter envelope then drives the volume too,\nand ENV 2 becomes free for the matrix.", b.reduced (20.f).toNearestInt(), juce::Justification::centred, 4);
-            }
-            else
-            {   // forme de l'enveloppe : A, D, S (tenue), R
-                auto t = [&] (const char* id) { return 0.15f + 0.85f * rawOf (a, id); };
-                const float ta = t ("s_aA"), td = t ("s_aD"), tr = t ("s_aR"), sus = rawOf (a, "s_aS"), hold = 0.8f, tot = ta + td + hold + tr;
-                const float x0 = in.getX(), w = in.getWidth(), yb = in.getBottom(), h = in.getHeight();
-                p.startNewSubPath (x0, yb); p.lineTo (x0 + w * ta / tot, in.getY());
-                p.lineTo (x0 + w * (ta + td) / tot, yb - sus * h); p.lineTo (x0 + w * (ta + td + hold) / tot, yb - sus * h); p.lineTo (x0 + w, yb);
-                note = "ENV 2 (free) : attack  decay  sustain  release";
-            }
+        else if (s == MsEnv3)
+        {   // forme de l'enveloppe : A, D, S (tenue), R ; en LOOP, attaque / decay repetes pendant la tenue
+            auto t = [&] (const char* id) { return 0.15f + 0.85f * rawOf (a, id); };
+            const float ta = t ("s_e3A"), td = t ("s_e3D"), tr = t ("s_e3R"), sus = rawOf (a, "s_e3S");
+            const bool loop = rawOf (a, "s_e3Loop") > 0.5f;
+            const int reps = loop ? 3 : 1;
+            const float hold = loop ? 0.f : 0.8f, tot = (ta + td) * (float) reps + hold + tr;
+            const float x0 = in.getX(), w = in.getWidth(), yb = in.getBottom(), h = in.getHeight();
+            float x = x0; p.startNewSubPath (x0, yb);
+            for (int k = 0; k < reps; ++k) { x += w * ta / tot; p.lineTo (x, in.getY()); x += w * td / tot; p.lineTo (x, yb - sus * h); }
+            x += w * hold / tot; p.lineTo (x, yb - sus * h); p.lineTo (x0 + w, yb);
+            note = loop ? "ENV 3 : attack / decay looping while the key is held" : "ENV 3 : attack  decay  sustain  release";
         }
         g.setColour (juce::Colour (look::T().led).withAlpha (0.3f)); g.strokePath (p, juce::PathStrokeType (4.f));
         g.setColour (juce::Colour (look::T().led).brighter (0.3f)); g.strokePath (p, juce::PathStrokeType (1.8f));
@@ -1746,7 +1746,7 @@ MatrixPage::MatrixPage (ZephyrAudioProcessor& p) : proc (p)
     };
 
     const struct { int s; const char* n; } t[] { { MsLfo1, "LFO 1" }, { MsLfo2, "LFO 2" }, { MsLfo3, "LFO 3" }, { MsLfo4, "LFO 4" },
-                                                 { MsAmpEnv, "ENV AMP" }, { MsVel, "VELOCITY" }, { MsWheel, "WHEEL" }, { MsChanAT, "AFTERTOUCH" } };
+                                                 { MsEnv3, "ENV 3" }, { MsVel, "VELOCITY" }, { MsWheel, "WHEEL" }, { MsChanAT, "AFTERTOUCH" } };
     for (const auto& x : t) { tiles.push_back (std::make_unique<Tile> (*this, x.s, x.n)); uSrc->addAndMakeVisible (*tiles.back()); }
     uSrc->layoutFn = [this] (juce::Rectangle<int> r)
     {
@@ -1761,14 +1761,14 @@ MatrixPage::MatrixPage (ZephyrAudioProcessor& p) : proc (p)
     uLfo->addChildComponent (*lfoSync);
     retrig = std::make_unique<LedToggle>(); retrig->setButtonText ("RETRIG");
     uLfo->addChildComponent (*retrig);
-    link = std::make_unique<LedToggle>(); link->setButtonText ("LINK  (frees ENV 2)");
-    linkAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, "s_envLink", *link);
+    link = std::make_unique<LedToggle>(); link->setButtonText ("LOOP");                // v10 : ENV 3 en boucle (attaque / decay) tant que la touche est tenue
+    linkAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, "s_e3Loop", *link);
     uLfo->addChildComponent (*link);
     uLfo->layoutFn = [this] (juce::Rectangle<int> r)
     {
         {   // la plaque rend tous ses enfants visibles a chaque mise en page : on remet ce qui depend de la source choisie
             const bool lfo = selSrc >= MsLfo1 && selSrc <= MsLfo4;
-            bigCurve->setVisible (! lfo); lfoSync->setVisible (lfo); retrig->setVisible (lfo); link->setVisible (selSrc == MsAmpEnv);
+            bigCurve->setVisible (! lfo); lfoSync->setVisible (lfo); retrig->setVisible (lfo); link->setVisible (selSrc == MsEnv3);
         }
         const int rx = r.getRight() - 186;
         const int lw = rx - 12 - r.getX(), comboH = edCombos.empty() ? 0 : 32;
@@ -1793,7 +1793,7 @@ MatrixPage::MatrixPage (ZephyrAudioProcessor& p) : proc (p)
     {
         auto k = std::make_unique<KnobUnit> (proc.apvts, "s_m" + juce::String (m), "MACRO " + juce::String (m), "0", "10");
         const int cc = 15 + m;
-        k->valueText = [cc] (double) { return "CC " + juce::String (cc); };                // Hydrasynth : macro 1 = CC 16 ... macro 8 = CC 23
+        juce::ignoreUnused (cc);                                                         // v10 : plus de mention CC sous les macros (la valeur, comme les autres potards)
         uMac->addAndMakeVisible (*k);
         macroKnobs.push_back (std::move (k));
     }
@@ -1883,19 +1883,16 @@ void MatrixPage::selectSource (int src)
         edComboAtt.push_back (std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (ap, "s_bendRange", *c));
         uLfo->addAndMakeVisible (*c);
     }
-    else if (src == MsAmpEnv)
+    else if (src == MsEnv3)
     {
-        title = "ENV AMP  (ENV 2)";
-        if (rawOf (ap, "s_envLink") > 0.5f)
-        {
-            mkK ("s_aA", "ATTACK")->valueText = secT; mkK ("s_aD", "DECAY")->valueText = secT;
-            mkK ("s_aS", "SUSTAIN")->valueText = pct; mkK ("s_aR", "RELEASE")->valueText = secT;
-        }
+        title = "ENV 3  (free envelope)";
+        mkK ("s_e3A", "ATTACK")->valueText = secT; mkK ("s_e3D", "DECAY")->valueText = secT;
+        mkK ("s_e3S", "SUSTAIN")->valueText = pct; mkK ("s_e3R", "RELEASE")->valueText = secT;
     }
     shownLink = rawOf (ap, "s_envLink") > 0.5f;
     bigCurve->setVisible (! lfo);
     lfoSync->setVisible (lfo); retrig->setVisible (lfo);
-    link->setVisible (src == MsAmpEnv);
+    link->setVisible (src == MsEnv3);
     uLfo->title = title;
     uLfo->resized(); uLfo->repaint();
     bigCurve->repaint();
@@ -1945,7 +1942,6 @@ void MatrixPage::timerCallback()
         for (auto& r : rows) if (r->isVisible()) { r->refresh(); r->repaint(); }
         tags->repaint();
         if (bigCurve->isVisible()) bigCurve->repaint();
-        if (selSrc == MsAmpEnv && (rawOf (proc.apvts, "s_envLink") > 0.5f) != shownLink) selectSource (MsAmpEnv);
         for (int m = 0; m < kMacros; ++m)                                                // noms des macros (clic droit > Renommer)
         {
             const juce::String nm = proc.macroName (m).isNotEmpty() ? proc.macroName (m) : "MACRO " + juce::String (m + 1);
@@ -2011,6 +2007,9 @@ SynthEditor::SynthEditor (ZephyrAudioProcessor& p)
     content.addAndMakeVisible (matrixBtn);
     matrixPage = std::make_unique<MatrixPage> (p);
     content.addChildComponent (*matrixPage);
+    settingsPage = makeSettingsPage (p);
+    content.addChildComponent (*settingsPage);
+    fx.onSettingsTab = [this] { showTab (4); };
     fx.onStyleChanged = [this] { configureMatrixBtn(); if (arpPanel != nullptr) arpPanel->resized(); };
     synthTab.setToggleState (true, juce::dontSendNotification);
     showTab (0);
@@ -2042,6 +2041,7 @@ void SynthEditor::configureMatrixBtn()
         matrixBtn.setRadioGroupId (4242);
         matrixBtn.setToggleState (curTab == 3, juce::dontSendNotification);
         matrixBtn.onClick = [this] { showTab (3); };
+        auto& sb = fx.settingsButton(); sb.setClickingTogglesState (true); sb.setRadioGroupId (4242); sb.setToggleState (curTab == 4, juce::dontSendNotification);   // v10 : SETTINGS = onglet
     }
     else
     {
@@ -2049,7 +2049,8 @@ void SynthEditor::configureMatrixBtn()
         matrixBtn.setToggleState (false, juce::dontSendNotification);
         matrixBtn.setClickingTogglesState (true);
         matrixBtn.onClick = [this] { matrix->setVisible (matrixBtn.getToggleState()); matrix->toFront (false); };
-        if (curTab == 3) { synthTab.setToggleState (true, juce::dontSendNotification); showTab (0); }
+        auto& sb = fx.settingsButton(); sb.setRadioGroupId (0); sb.setToggleState (false, juce::dontSendNotification); sb.setClickingTogglesState (false);
+        if (curTab >= 3) { synthTab.setToggleState (true, juce::dontSendNotification); showTab (0); }
     }
     showTab (curTab);
 }
@@ -2058,6 +2059,12 @@ void SynthEditor::showTab (int t)
 {
     curTab = t;
     if (matrixPage != nullptr) matrixPage->setVisible (t == 3 && modern::on);
+    if (settingsPage != nullptr) settingsPage->setVisible (t == 4 && modern::on);
+    if (modern::on)                                                             // un seul onglet allume (SETTINGS n'est pas forcement dans la meme rangee)
+    {
+        fx.settingsButton().setToggleState (t == 4, juce::dontSendNotification);
+        if (t == 4) for (auto* b : { &synthTab, &arpTab, &fxTab, &matrixBtn }) b->setToggleState (false, juce::dontSendNotification);
+    }
     if (synthPanel != nullptr) synthPanel->setVisible (t == 0);
     if (arpPanel != nullptr) arpPanel->setVisible (t == 1);
     fx.setDrawerTogglesVisible (t == 2);
@@ -2084,6 +2091,7 @@ void SynthEditor::resized()
     synthPanel->setBounds (fl, 30 + kHeaderH + 4, iw, kFxH - kHeaderH - 4);
     arpPanel->setBounds (fl, 30 + kHeaderH + 4, iw, kFxH - kHeaderH - 4);
     matrixPage->setBounds (fl, 30 + kHeaderH + 4, iw, kFxH - kHeaderH - 4);
+    settingsPage->setBounds (fl, 30 + kHeaderH + 4, iw, kFxH - kHeaderH - 4);
     matrix->setBounds (562, 32, 640, 42 + kSlots * 32 + 10);
     matrix->toFront (false);
 #else

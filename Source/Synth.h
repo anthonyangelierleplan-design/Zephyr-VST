@@ -10,7 +10,7 @@ namespace zephyr
 {
 constexpr int kVoices = 12, kUni = 8, kLfos = 4, kMacros = 8, kSlots = 16, kLanes = 8;
 enum Assign { AsPoly, AsMono, AsUnison, AsShare, AsChord };
-enum ModSrc { MsNone, MsLfo1, MsLfo2, MsLfo3, MsLfo4, MsMac1, MsMac2, MsMac3, MsMac4, MsEnv, MsVel, MsWheel, MsAmpEnv, MsKey, MsRandom, MsChanAT, MsPolyAT, MsMac5, MsMac6, MsMac7, MsMac8, MsArp1, MsArp2, MsArp3, MsArp4, MsArp5, MsArp6, MsArp7, MsArp8, kNumModSrc };
+enum ModSrc { MsNone, MsLfo1, MsLfo2, MsLfo3, MsLfo4, MsMac1, MsMac2, MsMac3, MsMac4, MsEnv, MsVel, MsWheel, MsAmpEnv, MsKey, MsRandom, MsChanAT, MsPolyAT, MsMac5, MsMac6, MsMac7, MsMac8, MsArp1, MsArp2, MsArp3, MsArp4, MsArp5, MsArp6, MsArp7, MsArp8, MsEnv3, kNumModSrc };
 inline const float kFmRatios[18] { 1.f, 0.5f, 2.f / 3.f, 1.f, 1.5f, 2.f, 3.f, 4.f, 5.f, 7.f, 3.5f, 1.41421356f, 2.5f, 4.5f, 6.f, 8.f, 2.7568f, 5.4f };
 inline int macroSrc (int i) { return i < 4 ? MsMac1 + i : MsMac5 + (i - 4); }
 inline int laneSrc (int i)  { return i < 4 ? MsArp1 + i : MsArp5 + (i - 4); }
@@ -57,7 +57,7 @@ constexpr int kFxMod = 46;                // destinations FX : MdFxPower .. MdRe
 inline constexpr int kEnv2Dst[] { MdNone, MdPitch2, MdPitch, MdFm, MdPw1, MdFold, MdMix, MdRing };
 inline const char* const kEnv2DstNames[] { "OFF", "VCO 2 PITCH", "VCO 1+2 PITCH", "FM", "PWM", "WAVEFOLD", "VCO 2 LEVEL", "RING" };
 constexpr int kNumEnv2Dst = (int) (sizeof (kEnv2Dst) / sizeof (kEnv2Dst[0]));
-inline const char* const kModSrcNames[kNumModSrc] { "-", "LFO 1", "LFO 2", "LFO 3", "LFO 4", "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4", "ENV FLT", "VELOCITY", "MOD WHEEL", "ENV AMP", "KEY TRACK", "RANDOM", "AFTERTOUCH", "POLY AT", "MACRO 5", "MACRO 6", "MACRO 7", "MACRO 8", "ARP LANE 1", "ARP LANE 2", "ARP LANE 3", "ARP LANE 4", "ARP LANE 5", "ARP LANE 6", "ARP LANE 7", "ARP LANE 8" };
+inline const char* const kModSrcNames[kNumModSrc] { "-", "LFO 1", "LFO 2", "LFO 3", "LFO 4", "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4", "ENV FLT", "VELOCITY", "MOD WHEEL", "ENV AMP", "KEY TRACK", "RANDOM", "AFTERTOUCH", "POLY AT", "MACRO 5", "MACRO 6", "MACRO 7", "MACRO 8", "ARP LANE 1", "ARP LANE 2", "ARP LANE 3", "ARP LANE 4", "ARP LANE 5", "ARP LANE 6", "ARP LANE 7", "ARP LANE 8", "ENV 3" };
 inline const char* const kModDstNames[kNumModDst] { "-", "PITCH", "PITCH VCO2", "PWM VCO1", "PWM VCO2", "FM", "RING", "LEVEL VCO2", "HPF", "CUTOFF", "RESO", "LEVEL", "PAN",
     "FOLD", "SAT DRIVE", "WIDE WIDTH", "PHASER MIX", "FX HPF", "FX LPF", "FX PEAK", "PHASER RATE", "ENS DEPTH", "ENSEMBLE MIX", "FX DRY/WET", "PHASER FDBK", "DELAY TIME", "DELAY FEEDBK", "DELAY MIX",
     "REV MIX", "REV DECAY", "REV DAMP", "NOISE", "HPF RESO", "VCF SATURATION", "SEM MORPH", "FLT ENV AMT", "FOLD SYM", "LEVEL VCO1",
@@ -98,6 +98,7 @@ struct SynthParams
     float semMorph = 0.f;                     // SEM : LP -> notch -> HP
     float fold = 0.f, foldSym = 0.f;           // wavefolder : quantite, symetrie
     int foldByp = 0;                          // v10 : WAVEFOLDER contourne (bouton ON / OFF du module du rack)
+    float e3A = 0.03f, e3D = 0.3f, e3S = 0.f, e3R = 0.3f; int e3Loop = 0;   // ENV 3 (v10) : enveloppe libre pour la matrice ; LOOP = attaque / decay en boucle tant que la touche est tenue
     float velAmp = 0.65f; int velCurve = 1;   // v10 : velocite -> volume (0,65 = comme avant), courbe 0 douce / 1 lineaire / 2 dure
     float master = 0.7f;
     struct Lfo { float rate = 0.307f, slew = 0.f, fade = 0.f; int wave = 0, sync = 0, trig = 0; } lfo[kLfos];     // wave : 0 sin, 1 tri, 2 saw, 3 carre, 4 S&H
@@ -870,7 +871,7 @@ private:
     {
         bool active = false; int note = 60; float vel = 1.f; uint64_t age = 0;
         bool gated = false, raw = false; int slot = -1; float uniCents = 0.f, uniPan = 0.f, gainV = 1.f;
-        sy::Env aenv, fenv, e2; float pitch = 60.f, ph1 = 0.f, ph2 = 0.f, prev1 = 0.f, prev2 = 0.f, fmT = 0.f;
+        sy::Env aenv, fenv, e2, e3; float pitch = 60.f, ph1 = 0.f, ph2 = 0.f, prev1 = 0.f, prev2 = 0.f, fmT = 0.f;
         sy::Hp hp; sy::HpK2 hk; sy::Ms10 ms; sy::Cem3320 cem; sy::SemCkt sck; sy::ProphetSsm pro; bool subFlip = false; float fmK = 1.f; float pat = 0.f, pat1 = 0.f, patS = 0.f, nBend = 0.f, nBendS = 0.f, slide = 0.f, rndv = 0.f; float xPrev = 0.f, drvLp = 0.f; sy::OverVar osF, osD, osV; float dl1 = 0.f, dl2 = 0.f, dls = 0.f, ac1x = 0.f, ac1y = 0.f, ac2x = 0.f, ac2y = 0.f; sy::HalfBand<23> dsA; sy::HalfBand<15> dsB; bool cInit = false; float c0[20] {}; float lph[kLfos] {}, lfade[kLfos] {}, lsh[kLfos] {}, lcur[kLfos] {}; float envM[9] {};     // envM : modulation des enveloppes (bloc precedent)
     };
     static constexpr int kKeys = 16;
@@ -892,7 +893,7 @@ private:
     int findKey (int note) const { for (int i = 0; i < nKeys; ++i) if (keys[i].note == note) return i; return -1; }
     int physCount() const { int c = 0; for (int i = 0; i < nKeys; ++i) c += keys[i].phys ? 1 : 0; return c; }
     float maxCents() const { return 45.f * std::pow (std::max (0.f, std::min (1.f, P.uniDetune)), 1.2f); }
-    static void release (Voice& v) { v.aenv.off(); v.fenv.off(); v.e2.off(); v.gated = false; }
+    static void release (Voice& v) { v.aenv.off(); v.fenv.off(); v.e2.off(); v.e3.off(); v.gated = false; }
     // Bascule de mode (POLY / MONO / UNISON / SHARE / CHORD) sans couper les notes tenues : les voix en cours sont reprises par le nouveau mode,
     // celles qui deviennent inutiles partent en release naturelle (jamais de coupure sechement).
     void remapAssign (int oldA)
@@ -954,7 +955,7 @@ private:
         v->uniCents = cents; v->uniPan = pan; v->gainV = gain;
         v->pitch = glide ? (float) lastNote : (float) note;
         if (phaseFree && ! reuse) { v->ph1 = rndU(); v->ph2 = rndU(); v->subFlip = rndU() < 0.5f; }   // oscillateurs libres : chaque note demarre ailleurs dans le cycle (sinon : toujours au meme point)
-        v->aenv.on(); v->fenv.on(); v->e2.on(); lastVel = vel;
+        v->aenv.on(); v->fenv.on(); v->e2.on(); v->e3.on(); lastVel = vel;
         v->rndv = rnd(); lastRnd = v->rndv; lastKey = std::max (-1.f, std::min (1.f, ((float) note - 60.f) / 48.f));
         for (int i = 0; i < kLfos; ++i) { v->lph[i] = 0.f; v->lfade[i] = 0.f; v->lsh[i] = rnd(); v->lcur[i] = v->lsh[i]; }
         lastNote = note;
@@ -1036,7 +1037,8 @@ private:
         for (int i = 0; i < kLfos; ++i) src[MsLfo1 + i] = lfoWave (gPhase[i], P.lfo[i].wave, gCur[i]);
         for (int i = 0; i < kMacros; ++i) src[macroSrc (i)] = P.macro[i];
         for (int i = 0; i < kLanes; ++i) src[laneSrc (i)] = laneC[i];
-        float e = 0.f; for (auto& v : voices) if (v.active) e = std::max (e, v.fenv.v);
+        float e = 0.f, e3g = 0.f; for (auto& v : voices) if (v.active) { e = std::max (e, v.fenv.v); e3g = std::max (e3g, v.e3.v); }
+        src[MsEnv3] = e3g;
         src[MsEnv] = e; src[MsVel] = lastVel; src[MsWheel] = wheel;
         float ae = 0.f, pa = 0.f; for (auto& v : voices) if (v.active) { ae = std::max (ae, P.envLink ? v.e2.v : v.aenv.v); pa = std::max (pa, v.patS); }
         src[MsAmpEnv] = ae; src[MsKey] = lastKey; src[MsRandom] = lastRnd; 
@@ -1109,9 +1111,11 @@ private:
         const float fe = v.fenv.tick (fA2, fD2, fS2, fR2, fs / (float) kCtl);   // enveloppes cadencees au bloc
         // LINK : ENV 2 libre = l'enveloppe AMP (ses reglages et modulations), le volume suit l'enveloppe FILTRE
         const float e2v = P.envLink ? v.e2.tick (tm (P.aA, v.envM[0]), tm (P.aD, v.envM[1]), std::min (1.f, std::max (0.f, P.aS + v.envM[2])), tm (P.aR, v.envM[3]), fs / (float) kCtl) : v.aenv.v;
+        const float e3v = v.e3.tick (P.e3A, P.e3D, P.e3S, P.e3R, fs / (float) kCtl);
+        if (P.e3Loop && v.e3.st == sy::Env::Sus) v.e3.st = sy::Env::Att;               // LOOP : on repart dans l'attaque tant que la touche est tenue
         const float wheelV = std::max (wheel, v.slide);
         const float velC = P.velCurve == 1 ? v.vel : std::pow (std::max (0.f, v.vel), P.velCurve == 0 ? 0.6f : 1.8f);   // v10 : courbe de velocite
-        src[MsEnv] = fe; src[MsVel] = velC; src[MsWheel] = wheelV;
+        src[MsEnv] = fe; src[MsVel] = velC; src[MsWheel] = wheelV; src[MsEnv3] = e3v;
         src[MsAmpEnv] = e2v; src[MsKey] = std::max (-1.f, std::min (1.f, (v.pitch - 60.f) / 48.f)); src[MsRandom] = v.rndv;
         v.pat1 += (v.pat - v.pat1) * atSc; v.patS += (v.pat1 - v.patS) * atSc;      // aftertouch polyphonique : 2 lisseurs (les pas de 1/127 ne craquent plus dans un filtre resonant)
         src[MsChanAT] = std::max (chanATs, polyMax); src[MsPolyAT] = perNoteAT ? v.patS : std::max (v.patS, chanATs);

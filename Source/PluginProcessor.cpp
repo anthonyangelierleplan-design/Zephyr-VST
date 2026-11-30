@@ -202,6 +202,7 @@ const std::vector<SynDef>& synDefs()
         C ("s_env2Dst", "Env 2 Destination", "Off|VCO2 Pitch|VCO1+2 Pitch|FM|PWM|Wavefold|VCO2 Level|Ring", 0);  F ("s_env2Amt", "Env 2 Amount", -1, 1, 0);
         B ("s_seqChord", "Step Record Chord", true);                                                                      // Chord Seq (v5) : en REC, les notes jouees ensemble vont dans le meme pas
         B ("s_foldShow", "Wavefolder In Rack", false);  B ("s_foldByp", "Wavefolder Bypass", false);                    // v10 : le WAVEFOLDER est un module du rack EFFECTS (il plie toujours chaque note, avant le filtre)
+        F ("s_e3A", "Env3 Attack", 0, 1, 0.4f);  F ("s_e3D", "Env3 Decay", 0, 1, 0.6f);  F ("s_e3S", "Env3 Sustain", 0, 1, 0.f);  F ("s_e3R", "Env3 Release", 0, 1, 0.5f);  B ("s_e3Loop", "Env3 Loop", false);   // v10 : ENV 3 libre (matrice)
         F ("s_velAmp", "Velocity To Volume", 0, 1, 0.65f);  C ("s_velCurve", "Velocity Curve", "Soft|Linear|Hard", 1);  // v10 : reglages de la source VELOCITY (defaut = comportement d'avant)
         return v;
     }();
@@ -964,6 +965,7 @@ zephyr::SynthParams ZephyrAudioProcessor::readSynth()
     s.envLink = b(); s.env2Dst = n(); s.env2Amt = f();
     seqChord = b();
     f(); s.foldByp = b() ? 1 : 0;                                          // s_foldShow : seulement l'affichage du module
+    s.e3A = sec(); s.e3D = sec(); s.e3S = f(); s.e3R = sec(); s.e3Loop = b() ? 1 : 0;
     s.velAmp = f(); s.velCurve = n();
     jassert (i == rawSyn.size());
     s.quality = quality.load();

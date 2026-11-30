@@ -55,6 +55,9 @@ constexpr int kFxH = 820;         // hauteur de conception de l'editeur d'effets
 constexpr int kFoldNode = 99;     // v10 : module WAVEFOLDER du rack (synthe) : pas un noeud audio du moteur, il agit dans chaque voix
 
 class ZephyrEditor;
+#if ZEPHYR_SYNTH
+std::unique_ptr<juce::Component> makeSettingsPage (ZephyrAudioProcessor&);   // v10 : page SETTINGS (onglet de la nouvelle interface)
+#endif
 class RackView;
 class PatchBay;
 class PatchPanel;
@@ -465,12 +468,15 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> footAtt;
     juce::TextButton clearRackBtn, clearPatchBtn, resetBtn, themeBtn { "THEME" };
     float scopeGain = 1.f;
+    float scopePeriod = 0.f; std::vector<float> scopePrev;      // v10 : oscilloscope stable (periode lissee, image precedente)
     bool scopeAuto = true; float scopeTrimDb = 0.f, scopeManualDb = 20.f;       // oscilloscope : gain auto (+ ajustement fin) ou manuel
     juce::Rectangle<float> scopeBtn (int k) const;                               // 0 : '-', 1 : '+', 2 : AUTO
     void scopeNudge (float dDb);
     void saveScopePref() const;
 public:
     std::function<void()> onThemeChanged;                        // pour que la fenetre parente repeigne ses propres fonds
+    std::function<void()> onSettingsTab;                         // v10 : SETTINGS en onglet (nouvelle interface)
+    juce::TextButton& settingsButton() { return settingsBtn; }
     std::unique_ptr<juce::Component> settingsWin;                // v10 : fenetre SETTINGS (nouvelle interface)
     std::function<void()> onStyleChanged;                        // v10 : ancienne / nouvelle interface (la fenetre parente change l'onglet MATRIX)
     void applyStyle();

@@ -476,7 +476,7 @@ public:
     void applyStyle();
     bool shownModern = false;
 private:
-    static juce::Rectangle<float> lampWindow() { return { 470.f, 8.f, 220.f, 64.f }; }   // v8 : 64 px de haut, la lunette s'arrete 5 px au-dessus du filet
+    static juce::Rectangle<float> lampWindow() { return modern::on ? juce::Rectangle<float> { 370.f, 8.f, 330.f, 64.f } : juce::Rectangle<float> { 470.f, 8.f, 220.f, 64.f }; }   // v10 (essai, proposition 19) : prisme elargi   // v8 : 64 px de haut, la lunette s'arrete 5 px au-dessus du filet
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ZephyrEditor)
 };

@@ -1105,6 +1105,17 @@ static void paintSegments (juce::Graphics& g, juce::Component& c, const juce::St
         drawJewel (g, juce::Rectangle<float> (6.f, 6.f).withCentre ({ r.getCentreX(), r.getY() + 6.5f }), on, juce::Colour (look::T().led));
         g.setColour (keyText (on));
         const auto glyphArea = r.withTrimmedTop (13.f).withTrimmedBottom (r.getHeight() > 36.f ? 11.f : 0.f).reduced (7.f, 2.f);
+        if (modern::on)                                                               // v10 (essai, proposition 18) : octaves en pieds d'orgue, formes d'onde en icones
+        {
+            static const char* const feet[5][2] { { "-2", "32'" }, { "-1", "16'" }, { "0", "8'" }, { "+1", "4'" }, { "+2", "2'" } };
+            juce::String t = labels[i];
+            for (auto& f : feet) if (t == f[0]) t = f[1];
+            const auto ga = r.withTrimmedTop (11.f).reduced (juce::jmax (5.f, r.getWidth() * 0.26f), juce::jmax (3.f, (r.getHeight() - 11.f) * 0.22f));
+            if (t == labels[i] && drawGlyph (g, labels[i], ga)) continue;
+            g.setFont (font (9.5f));
+            g.drawText (t, r.withTrimmedTop (10.f), juce::Justification::centred, false);
+            continue;
+        }
         if (r.getHeight() > 36.f && drawGlyph (g, labels[i], glyphArea))
         {
             g.setFont (font (8.f));

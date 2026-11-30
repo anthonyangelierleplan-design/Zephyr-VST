@@ -695,6 +695,9 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
             });
             auto* dir = knob (*u, "s_arpMode", "MODE");  dir->setChoices ({ "UP", "DOWN", "UP-DN", "PLAYED", "RANDOM", "CONVRG", "CHORD" });
             auto* oct = knob (*u, "s_arpOct", "OCTAVE"); oct->setChoices ({ "1", "2", "3", "4" });
+            auto* dirSeg = selector (*u, "s_arpMode", juce::StringArray { "UP", "DOWN", "UP-DN", "PLAYED", "RANDOM", "CONVRG", "CHORD" });   // v10 (nouvelle interface) : boutons, comme la maquette
+            auto* octSeg = selector (*u, "s_arpOct", juce::StringArray { "1", "2", "3", "4" });
+            auto* t5 = tag (*u, "DIRECTION"); auto* t6 = tag (*u, "OCTAVES");
             auto* hold = toggle (*u, "s_hold", "HOLD");                   // v5 : LATCH et HOLD ne font plus qu'un
             auto* free = toggle (*u, "s_arpFree", "RUN"); auto* thru = toggle (*u, "s_arpThru", "THRU");
             hold->setTooltip ("HOLD : the notes (and the arp / sequence) keep playing after you release the keys");
@@ -707,11 +710,30 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
             refreshers.push_back ([=]
             {
                 const bool seq = paramInt (proc.apvts, "s_arpType") == 1;
-                for (juce::Component* c : { (juce::Component*) dir, (juce::Component*) oct, (juce::Component*) shift, (juce::Component*) clus, (juce::Component*) tp }) dimmed (c, ! seq);
+                for (juce::Component* c : { (juce::Component*) dir, (juce::Component*) oct, (juce::Component*) dirSeg, (juce::Component*) octSeg, (juce::Component*) shift, (juce::Component*) clus, (juce::Component*) tp }) dimmed (c, ! seq);
                 if (trip->isVisible() != (paramInt (proc.apvts, "s_arpTriplet") != 0)) u->resized();
             });
             u->layoutFn = [=] (juce::Rectangle<int> r)
             {
+                for (juce::Component* c : { (juce::Component*) dirSeg, (juce::Component*) octSeg, (juce::Component*) t5, (juce::Component*) t6 }) c->setVisible (modern::on);
+                for (juce::Component* c : { (juce::Component*) dir, (juce::Component*) oct }) c->setVisible (! modern::on);
+                if (modern::on)                                                   // v10 : une colonne, de haut en bas : mode, direction, octaves, jeu, POLY
+                {
+                    const int x = r.getX(), w = r.getWidth(); int y = r.getY();
+                    t1->setBounds (x, y, w, 10); on->setBounds (x, y + 12, w, 40); y += 62;
+                    t5->setBounds (x, y, w, 10); dirSeg->setBounds (x, y + 12, w, 38); y += 60;
+                    t6->setBounds (x, y, w, 10); octSeg->setBounds (x, y + 12, juce::jmin (w, 240), 34); y += 56;
+                    t4->setBounds (x, y, w, 10);
+                    const int bw = w / 3;
+                    hold->setBounds (x, y + 12, bw - 4, 32); free->setBounds (x + bw, y + 12, bw - 4, 32); thru->setBounds (x + 2 * bw, y + 12, w - 2 * bw, 32); y += 54;
+                    trip->setVisible (paramInt (proc.apvts, "s_arpTriplet") != 0);
+                    if (trip->isVisible()) { trip->setBounds (x, y, w / 2 - 4, 32); tap->setBounds (x + w / 2 + 4, y, w - w / 2 - 4, 32); }
+                    else tap->setBounds (x, y, w, 32);
+                    y += 44;
+                    tp->setBounds (x, y, 180, 10);
+                    shift->setBounds (x, y + 12, 90, r.getBottom() - y - 12); clus->setBounds (x + 90, y + 12, 90, r.getBottom() - y - 12);
+                    return;
+                }
                 const int w = r.getWidth(), kw = juce::jmin (112, (int) (w * 0.2f)), sw2 = juce::jmin (66, (int) (w * 0.115f));
                 const int dw = kw + 34;                                         // MODE (7 crans nommes) plus large qu'OCTAVE : ses libelles lateraux ont la place
                 dir->setBounds (r.getX() - 4, r.getY(), dw, r.getHeight());      oct->setBounds (r.getX() + dw - 2, r.getY(), 2 * kw + 6 - dw, r.getHeight());
@@ -738,6 +760,13 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
             refreshers.push_back ([=] { dimmed (rate, paramInt (proc.apvts, "s_arpSync") == 0); });
             u->layoutFn = [=] (juce::Rectangle<int> r)
             {
+                if (modern::on)                                                   // v10 : division en haut, les 4 potards dessous
+                {
+                    ts->setBounds (r.getX(), r.getY(), 80, 10); sync->setBounds (r.getX(), r.getY() + 12, 170, 28);
+                    const int cw = r.getWidth() / 4, y = r.getY() + 48;
+                    int x = r.getX(); for (auto* k : { rate, chance, gate, swing }) { k->setBounds (x, y, cw, juce::jmin (r.getBottom() - y, cw + 30)); x += cw; }
+                    return;
+                }
                 ts->setBounds (r.getX(), r.getY(), 80, 10); sync->setBounds (r.getX(), r.getY() + 12, 150, 28);
                 const int cw = juce::jmin (100, (r.getWidth() - 170) / 4), x0 = r.getX() + 170;
                 int x = x0; for (auto* k : { rate, chance, gate, swing }) { k->setBounds (x, r.getY(), cw, r.getHeight()); x += cw; }
@@ -773,7 +802,7 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
                 const juce::String ct = paramInt (proc.apvts, "s_seqChord") != 0 ? "CHORD" : "1 NOTE";
                 if (chd->getButtonText() != ct) chd->setButtonText (ct);
             });
-            auto* rowR = button (*u, "RATCHET", nullptr); auto* rowS = button (*u, "STEP SPEED", nullptr);       // rangee du bas : ratchet ou vitesse du pas
+            auto* rowR = button (*u, "RATCHET", nullptr); auto* rowS = button (*u, "STEP SPEED", nullptr);       // rangee du bas : ratchet ou vitesse du pas (meme principe que LANES 1-4 / 5-8)
             for (auto* b : { rowR, rowS }) { b->setClickingTogglesState (true); b->setRadioGroupId (4712); }
             rowR->setToggleState (true, juce::dontSendNotification);
             rowR->onClick = [grid] { grid->setSpeedRow (false); };
@@ -781,6 +810,7 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
             auto* t2 = tag (*u, "REC + play : notes played together = one chord step. Wheel = transpose.", juce::Justification::topLeft, 9.f);
             u->layoutFn = [=] (juce::Rectangle<int> r)
             {
+                u->title = modern::on ? juce::String ("NOTE STEPS   (click : rest / note / accent)") : juce::String ("NOTE STEPS  (click : rest / note / accent  -  click numbers : select  -  ctrl+D : duplicate  -  ctrl+Z : undo)");
                 t1->setBounds (r.getX(), r.getY(), 120, 10); len->setBounds (r.getX(), r.getY() + 12, 150, 28);
                 rnd->setBounds (r.getX(), r.getY() + 46, 72, 22); clr->setBounds (r.getX() + 78, r.getY() + 46, 72, 22);
                 t3->setBounds (r.getX() + 164, r.getY(), 150, 10);
@@ -788,7 +818,13 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
                 tie->setBounds (r.getX() + 164, r.getY() + 46, 74, 22); back->setBounds (r.getX() + 244, r.getY() + 46, 70, 22);
                 chd->setBounds (r.getX() + 164, r.getY() + 74, 150, 26);
                 t2->setBounds (r.getX(), r.getY() + 74, 156, 34);
-                grid->setBounds (r.getX() + 330, r.getY(), r.getWidth() - 330, r.getHeight());
+                if (modern::on)                                                   // v10 : pas presque carres (hauteur des cases ~ largeur)
+                {
+                    const int gw = r.getWidth() - 330;
+                    const float sw = ((float) gw - 3.f * 7.f) / 16.f;
+                    grid->setBounds (r.getX() + 330, r.getY(), gw, juce::jmin (r.getHeight(), (int) (16.f + sw * 1.1f / 0.64f)));
+                }
+                else grid->setBounds (r.getX() + 330, r.getY(), r.getWidth() - 330, r.getHeight());
                 rowR->setBounds (r.getRight() - 186, r.getY() - 25, 80, 18); rowS->setBounds (r.getRight() - 102, r.getY() - 25, 96, 18);
                 all->setBounds (r.getRight() - 290, r.getY() - 25, 98, 18);
             };
@@ -796,13 +832,29 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
         // ---- rang 3 : pistes de modulation
         {
             auto* u = unit ("MODULATION LANES  (8 lanes, each drives any destination, with its own length)");
-            struct L { juce::ComboBox *dst, *len; KnobUnit *amt, *glide; LaneEditor* ed; juce::TextButton *rnd, *clr; Tag* tg; };
+            struct L { juce::ComboBox *dst, *len; KnobUnit *amt, *glide; LaneEditor* ed; juce::TextButton *rnd, *clr; Tag* tg; juce::Component* card; };
+            struct LaneCard : public juce::Component                         // v10 (nouvelle interface) : chaque piste dans son petit module en relief
+            {
+                LaneCard() { setInterceptsMouseClicks (false, false); }
+                void paint (juce::Graphics& g) override
+                {
+                    const auto& th = look::T();
+                    const auto b = getLocalBounds().toFloat().reduced (1.f);
+                    g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRoundedRectangle (b.translated (0.f, 2.f), 7.f);
+                    g.setGradientFill (juce::ColourGradient (juce::Colour (th.panelTop).brighter (0.35f), 0.f, b.getY(), juce::Colour (th.panelBot).brighter (0.12f), 0.f, b.getBottom(), false));
+                    g.fillRoundedRectangle (b, 7.f);
+                    g.setColour (juce::Colour (th.led).withAlpha (0.9f)); g.fillRoundedRectangle (b.getX(), b.getY() + 6.f, 3.f, b.getHeight() - 12.f, 1.5f);
+                    g.setGradientFill (juce::ColourGradient (juce::Colour (th.capHi).withAlpha (0.7f), 0.f, b.getY(), juce::Colour (th.capLo).withAlpha (0.7f), 0.f, b.getBottom(), false));
+                    g.drawRoundedRectangle (b, 7.f, 1.3f);
+                }
+            };
             auto lanes = std::make_shared<std::vector<L>>();
             auto page = std::make_shared<int>(0);                                 // 0 : pistes 1-4, 1 : pistes 5-8
             for (int i = 0; i < kLanes; ++i)
             {
                 const juce::String q ("s_lane" + juce::String (i + 1));
                 L l;
+                { auto c = std::make_unique<LaneCard>(); l.card = c.get(); u->addChildComponent (*c); owned.push_back (std::move (c)); }   // ajoute avant le reste de la piste : dessous
                 l.dst = dstCombo (*u, (q + "Dst").toRawUTF8()); l.len = combo (*u, (q + "Len").toRawUTF8());
                 l.amt = knob (*u, (q + "Amt").toRawUTF8(), "AMOUNT", "-", "+"); l.glide = knob (*u, (q + "Glide").toRawUTF8(), "GLIDE");
                 l.ed = new LaneEditor (proc, i); { std::unique_ptr<juce::Component> o (l.ed); u->addAndMakeVisible (*l.ed); owned.push_back (std::move (o)); }
@@ -818,8 +870,64 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
             auto relayout = [u] { u->resized(); u->repaint(); };
             p1->onClick = [page, relayout] { *page = 0; relayout(); };
             p2->onClick = [page, relayout] { *page = 1; relayout(); };
-            u->layoutFn = [lanes, page, p1, p2] (juce::Rectangle<int> r)
+            // v10 (nouvelle interface) : seules les pistes utilisees (destination choisie) s'affichent ; + ADD LANE en ajoute une, la croix la retire
+            auto added = std::make_shared<std::array<bool, kLanes>>(); added->fill (false);
+            if (const char* fl = std::getenv ("FOUDRE_LANES")) for (int i = 0; i < juce::jlimit (0, kLanes, std::atoi (fl)); ++i) (*added)[(size_t) i] = true;   // banc d'essai (capture) ; jamais defini dans un DAW
+            auto laneUsed = [this, added] (int i) { return (*added)[(size_t) i] || paramInt (proc.apvts, "s_lane" + juce::String (i + 1) + "Dst") > 0; };
+            auto* addB = button (*u, "+  ADD LANE", nullptr);
+            addB->onClick = [added, laneUsed, relayout] { for (int i = 0; i < kLanes; ++i) if (! laneUsed (i)) { (*added)[(size_t) i] = true; break; } relayout(); };
+            auto xs = std::make_shared<std::vector<juce::TextButton*>>();
+            for (int i = 0; i < kLanes; ++i)
+                xs->push_back (button (*u, "X", [this, i, added, relayout]
+                {
+                    (*added)[(size_t) i] = false;
+                    if (auto* q = proc.apvts.getParameter ("s_lane" + juce::String (i + 1) + "Dst")) q->setValueNotifyingHost (0.f);
+                    relayout();
+                }));
+            {   // la liste suit les destinations choisies (menu, preset, projet)
+                auto shownMask = std::make_shared<int> (-1);
+                refreshers.push_back ([laneUsed, shownMask, u]
+                {
+                    if (! modern::on) return;
+                    int m = 0; for (int i = 0; i < kLanes; ++i) if (laneUsed (i)) m |= 1 << i;
+                    if (m != *shownMask) { *shownMask = m; u->resized(); u->repaint(); }
+                });
+            }
+            u->layoutFn = [lanes, page, p1, p2, u, laneUsed, addB, xs] (juce::Rectangle<int> r)
             {
+                p1->setVisible (! modern::on); p2->setVisible (! modern::on);
+                addB->setVisible (modern::on);
+                for (auto* xb : *xs) xb->setVisible (false);
+                for (auto& l : *lanes) l.card->setVisible (false);
+                u->title = modern::on ? juce::String ("MODULATION LANES  (each drives any destination, with its own length)") : u->title;
+                if (modern::on)                                                   // v10 : pistes utilisees seulement, compactes : pas presque carres
+                {
+                    const int rh = r.getHeight() / kLanes;
+                    int row = 0;
+                    for (int i = 0; i < kLanes; ++i)
+                    {
+                        auto& l = (*lanes)[(size_t) i];
+                        const bool shown = laneUsed (i);
+                        for (juce::Component* c : { (juce::Component*) l.dst, (juce::Component*) l.len, (juce::Component*) l.amt, (juce::Component*) l.glide, (juce::Component*) l.ed, (juce::Component*) l.rnd, (juce::Component*) l.clr, (juce::Component*) l.tg })
+                            c->setVisible (shown);
+                        if (! shown) continue;
+                        (*xs)[(size_t) i]->setVisible (true);
+                        const int y0 = r.getY() + (row++) * rh;
+                        l.card->setVisible (true); l.card->setBounds (r.getX(), y0 + 2, r.getWidth(), rh - 4);
+                        const int y = y0 + 3, x = r.getX() + 10, h = rh - 8;
+                        (*xs)[(size_t) i]->setBounds (x + 124, y + 1, 26, 12);
+                        l.tg->setBounds (x, y + 1, 60, 12);
+                        l.dst->setBounds (x, y + 14, 150, 20);
+                        l.len->setBounds (x, y + 37, 88, 20); l.rnd->setBounds (x + 92, y + 37, 28, 20); l.clr->setBounds (x + 122, y + 37, 28, 20);
+                        l.amt->setBounds (x + 160, y, 80, h); l.glide->setBounds (x + 240, y, 80, h);
+                        const int ew = r.getRight() - 10 - (x + 330);
+                        const int eh = juce::jmin (h - 4, (int) (((float) ew - 3.f * 7.f) / 16.f * 1.1f));
+                        l.ed->setBounds (x + 330, y + (h - eh) / 2, ew, eh);
+                    }
+                    addB->setEnabled (row < kLanes);
+                    addB->setBounds (r.getX(), r.getY() + row * rh + 8, 150, 26);
+                    return;
+                }
                 const int rh = r.getHeight() / 4;
                 p1->setBounds (r.getRight() - 170, r.getY() - 25, 80, 18); p2->setBounds (r.getRight() - 86, r.getY() - 25, 80, 18);
                 for (int i = 0; i < kLanes; ++i)
@@ -1192,6 +1300,16 @@ void SynthPanel::resized()
             x += w + gap;
         }
     };
+    if (page == 1 && modern::on)                                          // v10 (nouvelle interface) : colonne ARP / horloge a gauche, grille et pistes a droite
+    {
+        const int lw = 420, rx = 10 + lw + gap, rw = W - 10 - rx;
+        units[0]->fullHeight = 470; units[0]->setBounds (10, 0, lw, 470);
+        units[1]->fullHeight = getHeight() - 478; units[1]->setBounds (10, 478, lw, getHeight() - 478);
+        units[2]->fullHeight = 150; units[2]->setBounds (rx, 0, rw, 150);
+        units[3]->fullHeight = getHeight() - 158; units[3]->setBounds (rx, 158, rw, getHeight() - 158);
+        paintFacade (tex, W, getHeight(), false);
+        return;
+    }
     if (page == 1)
     {
         row (0, 200, { { 0, 520.f }, { 1, 880.f } });

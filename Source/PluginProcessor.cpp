@@ -201,6 +201,8 @@ const std::vector<SynDef>& synDefs()
         B ("s_envLink", "Env Link (Filter Env drives Amp)", false);                                                       // LINK des enveloppes (v3b)
         C ("s_env2Dst", "Env 2 Destination", "Off|VCO2 Pitch|VCO1+2 Pitch|FM|PWM|Wavefold|VCO2 Level|Ring", 0);  F ("s_env2Amt", "Env 2 Amount", -1, 1, 0);
         B ("s_seqChord", "Step Record Chord", true);                                                                      // Chord Seq (v5) : en REC, les notes jouees ensemble vont dans le meme pas
+        B ("s_foldShow", "Wavefolder In Rack", false);  B ("s_foldByp", "Wavefolder Bypass", false);                    // v10 : le WAVEFOLDER est un module du rack EFFECTS (il plie toujours chaque note, avant le filtre)
+        F ("s_velAmp", "Velocity To Volume", 0, 1, 0.65f);  C ("s_velCurve", "Velocity Curve", "Soft|Linear|Hard", 1);  // v10 : reglages de la source VELOCITY (defaut = comportement d'avant)
         return v;
     }();
     return defs;
@@ -400,7 +402,7 @@ void lProphecySync (ZephyrAudioProcessor& p)
 }
 void lSilverFlute (ZephyrAudioProcessor& p)
 {
-    S (p, { {"output",-8},{"s_wave1",3},{"s_noise",0.08f},{"s_ftype",0},{"s_lpf",0.6f},{"s_lpfRes",0.15f},{"s_aA",0.32f},{"s_aS",0.9f},{"s_aR",0.4f},
+    S (p, { {"output",-8},{"s_wave1",3},{"s_noise",0.283f},{"s_ftype",0},{"s_lpf",0.6f},{"s_lpfRes",0.15f},{"s_aA",0.32f},{"s_aS",0.9f},{"s_aR",0.4f},
             {"s_l1Rate",0.47f},{"s_l1Trig",1},{"s_l1Fade",0.6f},{"dlyMode",2},{"dlyMix",0.2f},{"dlySync",14},{"revMix",0.3f} });
     M (p, 1, MsLfo1, MdPitch, 0.008f); M (p, 2, MsPolyAT, MdNoise, 0.15f); M (p, 3, MsVel, MdLpf, 0.2f);
 }
@@ -464,14 +466,14 @@ void aMonopolyLights (ZephyrAudioProcessor& p)
 // ---- TEXTURE
 void xIceCrystals (ZephyrAudioProcessor& p)
 {
-    S (p, { {"output",-10},{"s_wave1",3},{"s_oct1",4},{"s_lvl1",0.4f},{"s_noise",0.3f},{"s_ring",0.4f},{"s_ftype",0},{"s_semMorph",0.5f},{"s_lpf",0.65f},{"s_lpfRes",0.6f},
+    S (p, { {"output",-10},{"s_wave1",3},{"s_oct1",4},{"s_lvl1",0.4f},{"s_noise",0.548f},{"s_ring",0.4f},{"s_ftype",0},{"s_semMorph",0.5f},{"s_lpf",0.65f},{"s_lpfRes",0.6f},
             {"s_aA",0.6f},{"s_aS",1.f},{"s_aR",0.8f},{"s_l3Wave",4},{"s_l3Rate",0.45f},{"s_l3Slew",0.4f},
             {"dlyMode",1},{"dlyMix",0.5f},{"dlyFb",0.6f},{"revMix",0.6f},{"revShimmer",0.6f},{"revDecay",0.85f} });
     M (p, 1, MsLfo3, MdLpf, 0.3f);
 }
 void xSolarWind (ZephyrAudioProcessor& p)
 {
-    S (p, { {"output",-9},{"s_lvl1",0.f},{"s_noise",0.6f},{"s_ftype",0},{"s_semMorph",0.35f},{"s_lpf",0.5f},{"s_lpfRes",0.55f},{"s_l4Rate",0.3f},{"s_l4Wave",4},{"s_l4Slew",0.6f},
+    S (p, { {"output",-9},{"s_lvl1",0.f},{"s_noise",0.775f},{"s_ftype",0},{"s_semMorph",0.35f},{"s_lpf",0.5f},{"s_lpfRes",0.55f},{"s_l4Rate",0.3f},{"s_l4Wave",4},{"s_l4Slew",0.6f},
             {"s_aA",0.8f},{"s_aS",1.f},{"s_aR",0.8f},{"phMix",0.4f},{"phRate",0.1f},{"revMix",0.55f},{"revDecay",0.8f},{"wideSpread",0.5f} });
     M (p, 1, MsLfo4, MdLpf, 0.5f); M (p, 2, MsPolyAT, MdLpf, 0.3f);
 }
@@ -556,7 +558,7 @@ void cHalfSpeedMemory (ZephyrAudioProcessor& p)
 }
 void cRainyProjector (ZephyrAudioProcessor& p)
 {
-    S (p, { {"output",-3.4f},{"s_wave1",2},{"s_wave2",0},{"s_oct2",1},{"s_tune2",7},{"s_lvl1",0.6f},{"s_lvl2",0.3f},{"s_noise",0.15f},{"s_ftype",0},{"s_lpf",0.45f},{"s_lpfRes",0.3f},
+    S (p, { {"output",-3.4f},{"s_wave1",2},{"s_wave2",0},{"s_oct2",1},{"s_tune2",7},{"s_lvl1",0.6f},{"s_lvl2",0.3f},{"s_noise",0.387f},{"s_ftype",0},{"s_lpf",0.45f},{"s_lpfRes",0.3f},
             {"s_aA",0.75f},{"s_aS",0.9f},{"s_aR",0.85f},{"s_l1Rate",0.08f},{"s_drift",0.4f},
             {"ensMix",0.3f},{"revMix",0.5f},{"revDecay",0.88f},{"revSize",0.85f},{"revDamp",0.6f},{"revShimmer",0.3f},
             {"tpDrive",0.45f},{"tpAlc",0.5f},{"tpColor",0.85f},{"tpWow",0.9f},{"tpFlutter",0.65f},{"tpHiss",0.35f},{"tpHum",0.1f},{"tpMono",1} });
@@ -640,7 +642,7 @@ void oGospelSwirl (ZephyrAudioProcessor& p)
 void oTapeHarmonium (ZephyrAudioProcessor& p)
 {   // harmonium a anches sur cassette : triangle + impulsion, souffle et pleurage du TAPE
     S (p, { {"output",-7.8f},{"s_wave1",2},{"s_wave2",1},{"s_pw2",0.35f},{"s_fine2",6},{"s_lvl1",0.7f},{"s_lvl2",0.4f},{"s_ftype",0},{"s_lpf",0.6f},{"s_key",0.7f},
-            {"s_fltEnv",0.f},{"s_aA",0.14f},{"s_aD",0.4f},{"s_aS",1.f},{"s_aR",0.3f},{"s_noise",0.03f},{"s_drift",0.15f},
+            {"s_fltEnv",0.f},{"s_aA",0.14f},{"s_aD",0.4f},{"s_aS",1.f},{"s_aR",0.3f},{"s_noise",0.173f},{"s_drift",0.15f},
             {"tpDrive",0.35f},{"tpColor",0.5f},{"tpWow",0.35f},{"tpFlutter",0.25f},{"tpHiss",0.12f},{"revMix",0.25f} });
 }
 #endif
@@ -961,6 +963,8 @@ zephyr::SynthParams ZephyrAudioProcessor::readSynth()
     for (auto& sl : s.slot) sl.dir = n();
     s.envLink = b(); s.env2Dst = n(); s.env2Amt = f();
     seqChord = b();
+    f(); s.foldByp = b() ? 1 : 0;                                          // s_foldShow : seulement l'affichage du module
+    s.velAmp = f(); s.velCurve = n();
     jassert (i == rawSyn.size());
     s.quality = quality.load();
     {                                                                       // lissage des reglages (pas de crenelage quand on tourne un potard MIDI 7 bits)
@@ -1287,6 +1291,8 @@ juce::ValueTree ZephyrAudioProcessor::captureState()
     state.setProperty ("rack", juce::String (engine.serializeRack()), nullptr);
     state.setProperty ("bypass", (int) engine.bypassMask.load(), nullptr);
     state.setProperty ("presetName", presetName, nullptr);
+    { juce::String mn; for (int k = 0; k < 8; ++k) mn << macroName (k).replace ("|", "/") << "|"; state.setProperty ("macroNames", mn, nullptr); }   // v10 : noms des macros
+    state.setProperty ("knobs10", 1, nullptr);                             // v10 : courbe du NOISE et SYMMETRY du wavefolder (un projet d'avant est converti au chargement)
     state.setProperty ("category", presetCategory, nullptr);
     state.setProperty ("hdr", headerScope.load(), nullptr);
     { juce::String c; for (int k = 0; k < chordN; ++k) c << chordIv[k] << ","; state.setProperty ("chord", c, nullptr); }
@@ -1363,6 +1369,10 @@ void ZephyrAudioProcessor::applyState (juce::ValueTree state)
     engine.bypassMask.store ((uint32_t) (int) state.getProperty ("bypass", 0));
     presetName = state.getProperty ("presetName", "Init").toString();
     presetCategory = state.getProperty ("category", "").toString();
+    {   // v10 : noms des macros (vides = nom automatique)
+        juce::StringArray mn; mn.addTokens (state.getProperty ("macroNames", "").toString(), "|", "");
+        for (int k = 0; k < 8; ++k) setMacroName (k, k < mn.size() ? mn[k] : juce::String());
+    }
     headerScope.store ((int) state.getProperty ("hdr", 0));
     {
         const auto cs = state.getProperty ("chord", "").toString();
@@ -1464,6 +1474,14 @@ void ZephyrAudioProcessor::applyState (juce::ValueTree state)
             juce::ValueTree d ("PARAM"); d.setProperty ("id", b + "Dir", nullptr); d.setProperty ("value", dir, nullptr);
             state.appendChild (d, nullptr);
         }
+    }
+    if (! state.hasProperty ("knobs10"))                                   // v10 : projet d'avant : NOISE (courbe au carre) et SYMMETRY (decalage constant) gardent le meme son
+    {
+        juce::ValueTree nz, fo, fs;
+        for (auto c : state)
+            if (c.hasProperty ("id")) { const auto id = c.getProperty ("id").toString(); if (id == "s_noise") nz = c; else if (id == "s_fold") fo = c; else if (id == "s_foldSym") fs = c; }
+        if (nz.isValid()) nz.setProperty ("value", std::sqrt (juce::jmax (0.0, (double) nz.getProperty ("value", 0.0))), nullptr);
+        if (fs.isValid()) fs.setProperty ("value", (double) fs.getProperty ("value", 0.0) * 0.6 * (fo.isValid() ? (double) fo.getProperty ("value", 0.0) : 0.0) / 0.8, nullptr);
     }
 #endif
     apvts.replaceState (state);
@@ -1677,6 +1695,7 @@ void ZephyrAudioProcessor::loadFactoryPreset (int i)
 #endif
     engine.clearPatch();
     engine.bypassMask.store (0);
+    for (int k = 0; k < 8; ++k) setMacroName (k, {});
     if (i == 0) engine.setRack ({ NEnsemble, NDelay, NVerb }); else engine.setDefaultRack();      // Init = ensemble + delay + reverb (mix a zero) ; tous les modules pour les autres presets
     kFactory[i].apply (*this);
 #if ZEPHYR_SYNTH

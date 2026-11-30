@@ -129,6 +129,10 @@ public:
     zephyr::Arp arp;                         // arpegiateur (version instrument)
     zephyr::Engine engine;                   // rack + patchbay vivent ici ; l'editeur les lit et les modifie
     juce::String presetName { "Init" }, presetCategory;
+    juce::String macroNames[8];                 // v10 : noms des macros donnes par l'utilisateur (vide = nom automatique) ; lire / ecrire par macroName / setMacroName
+    mutable juce::SpinLock macroLock;           // l'hote peut sauver le projet pendant qu'on renomme
+    juce::String macroName (int k) const { const juce::SpinLock::ScopedLockType l (macroLock); return macroNames[juce::jlimit (0, 7, k)]; }
+    void setMacroName (int k, const juce::String& n) { const juce::SpinLock::ScopedLockType l (macroLock); macroNames[juce::jlimit (0, 7, k)] = n; }
 
     // oscilloscope de l'en-tete : tampon circulaire alimente par la sortie finale (lecture sans verrou par l'interface)
     static constexpr int kScope = 8192;

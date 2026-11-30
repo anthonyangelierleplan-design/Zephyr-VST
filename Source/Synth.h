@@ -97,6 +97,8 @@ struct SynthParams
     float fltLfo = 0.f;                       // quantite de LFO2 sur le cutoff (LFO 1 est deja sur la hauteur du VCO 1) (potard du bloc filtre, comme sur l'Hydrasynth)
     float semMorph = 0.f;                     // SEM : LP -> notch -> HP
     float fold = 0.f, foldSym = 0.f;           // wavefolder : quantite, symetrie
+    int foldByp = 0;                          // v10 : WAVEFOLDER contourne (bouton ON / OFF du module du rack)
+    float velAmp = 0.65f; int velCurve = 1;   // v10 : velocite -> volume (0,65 = comme avant), courbe 0 douce / 1 lineaire / 2 dure
     float master = 0.7f;
     struct Lfo { float rate = 0.307f, slew = 0.f, fade = 0.f; int wave = 0, sync = 0, trig = 0; } lfo[kLfos];     // wave : 0 sin, 1 tri, 2 saw, 3 carre, 4 S&H
     float macro[kMacros] {};
@@ -672,7 +674,7 @@ inline float fold (float x, float amt, float sym)
 {
     if (amt < 0.001f) return x;
     const float g = 1.f + 9.f * amt * amt;
-    const float u = g * x + sym * 0.6f * amt;
+    const float u = g * x + sym * 0.8f;                                          // v10 : decalage constant (avant 0,6 x FOLD : SYMMETRY presque inaudible a petit FOLD)
     const float y = std::sin (u * 1.5707963f * 1.5f) * 0.9f;
     const float mixA = std::min (1.f, amt * 5.f);
     return x + (y - x) * mixA;
@@ -1108,7 +1110,8 @@ private:
         // LINK : ENV 2 libre = l'enveloppe AMP (ses reglages et modulations), le volume suit l'enveloppe FILTRE
         const float e2v = P.envLink ? v.e2.tick (tm (P.aA, v.envM[0]), tm (P.aD, v.envM[1]), std::min (1.f, std::max (0.f, P.aS + v.envM[2])), tm (P.aR, v.envM[3]), fs / (float) kCtl) : v.aenv.v;
         const float wheelV = std::max (wheel, v.slide);
-        src[MsEnv] = fe; src[MsVel] = v.vel; src[MsWheel] = wheelV;
+        const float velC = P.velCurve == 1 ? v.vel : std::pow (std::max (0.f, v.vel), P.velCurve == 0 ? 0.6f : 1.8f);   // v10 : courbe de velocite
+        src[MsEnv] = fe; src[MsVel] = velC; src[MsWheel] = wheelV;
         src[MsAmpEnv] = e2v; src[MsKey] = std::max (-1.f, std::min (1.f, (v.pitch - 60.f) / 48.f)); src[MsRandom] = v.rndv;
         v.pat1 += (v.pat - v.pat1) * atSc; v.patS += (v.pat1 - v.patS) * atSc;      // aftertouch polyphonique : 2 lisseurs (les pas de 1/127 ne craquent plus dans un filtre resonant)
         src[MsChanAT] = std::max (chanATs, polyMax); src[MsPolyAT] = perNoteAT ? v.patS : std::max (v.patS, chanATs);
@@ -1144,13 +1147,13 @@ private:
         const float f1 = 440.f * std::pow (2.f, (n1 - 69.f) / 12.f), f2 = 440.f * std::pow (2.f, (n2r - 69.f) / 12.f);
         const float pw1 = std::min (0.95f, std::max (0.05f, P.pw1 + md[MdPw1] * 0.45f));
         const float pw2 = std::min (0.95f, std::max (0.05f, P.pw2 + md[MdPw2] * 0.45f));
-        const float noiseA = std::min (1.f, std::max (0.f, P.noise + md[MdNoise])), lv1 = std::min (1.f, std::max (0.f, P.lvl1 + md[MdLvl1]));
+        const float noiseU = std::min (1.f, std::max (0.f, P.noise + md[MdNoise])), noiseA = noiseU * noiseU, lv1 = std::min (1.f, std::max (0.f, P.lvl1 + md[MdLvl1]));
         // enveloppe de profondeur FM : montee (ATT) puis descente exponentielle (DEC) depuis le debut de la note
         v.fmT += dtCtl;
         const float fAtt = 0.001f * std::pow (1000.f, P.fmAtt), fDec = 0.03f * std::pow (100.f, P.fmDec);
         const float fEnv = v.fmT < fAtt ? v.fmT / fAtt : std::exp (-(v.fmT - fAtt) / fDec * 3.f);
         const float fmKeyS = 1.f / (1.f + P.fmKey * std::max (0.f, (v.pitch - 60.f) / 12.f) * 0.8f);   // profondeur FM reduite dans l'aigu (evite le grincement)
-        const float fmA = v.fmK * std::min (1.f, std::max (0.f, P.fm + md[MdFm] + P.fmEnvAmt * fEnv + P.fmVel * v.vel + P.fmAT * v.patS)) * fmKeyS, ringA = std::min (1.f, std::max (0.f, P.ring + md[MdRing]));
+        const float fmA = v.fmK * std::min (1.f, std::max (0.f, P.fm + md[MdFm] + P.fmEnvAmt * fEnv + P.fmVel * velC + P.fmAT * v.patS)) * fmKeyS, ringA = std::min (1.f, std::max (0.f, P.ring + md[MdRing]));
         const float l2 = std::min (1.f, std::max (0.f, P.lvl2 + md[MdMix]));
         const float subA = std::min (1.f, std::max (0.f, P.sub + md[MdSub]));
         // poly-mod (Prophet) : enveloppe de filtre et VCO 2 vers la frequence / la largeur du VCO 1 et le filtre
@@ -1171,7 +1174,7 @@ private:
         const float gL = std::tan (3.14159265f * lpfHz / fs), gH = std::tan (3.14159265f * std::min (hpfHz, 0.45f * fs) / fs);
         const float kL = 2.f * std::pow (1.f - res, 1.35f) - 0.12f * res, kH = 2.f * std::pow (1.f - hRes, 1.5f) + 0.02f;
         const float kSem = 1.75f * std::pow (1.f - res, 1.3f) + 0.06f, kLad = 4.05f * res;
-        const float foldA = std::min (1.f, std::max (0.f, P.fold + md[MdFold])), foldS = std::min (1.f, std::max (-1.f, P.foldSym + md[MdFoldSym]));
+        const float foldA = P.foldByp ? 0.f : std::min (1.f, std::max (0.f, P.fold + md[MdFold])), foldS = std::min (1.f, std::max (-1.f, P.foldSym + md[MdFoldSym]));
         const float drive = 1.f + std::min (1.f, std::max (0.f, P.drive + md[MdDrive])) * 5.f;
         const float drvC = 1.f - std::exp (-6.2831853f * 1200.f / fs), drvEmph = 4.5f * (drive - 1.f) / 5.f;      // emphase au-dessus de ~1,2 kHz, proportionnelle au drive
 
@@ -1311,7 +1314,7 @@ private:
             }
             lp *= cc[19];
             const float a = P.envLink ? v.aenv.tick (fA2, fD2, fS2, fR2, fs) : v.aenv.tick (aA2, aD2, aS2, aR2, fs);   // LINK : le volume suit l'enveloppe FILTRE (au rythme audio)
-            const float y = lp * a * level * v.gainV * (0.35f + 0.65f * v.vel);
+            const float y = lp * a * level * v.gainV * ((1.f - P.velAmp) + P.velAmp * velC);
             if (! (std::fabs (y) < 8.f))                                   // garde-fou : NaN, infini ou valeur folle -> on remet les etats a zero (jamais de bruit ni de blocage)
             {
                 v.hp = sy::Hp(); v.hk = sy::HpK2(); v.ms.reset(); v.cem.reset(); v.sck.reset(); v.pro.reset(); v.drvLp = 0.f; v.xPrev = 0.f; v.prev1 = v.prev2 = 0.f; v.osF = sy::OverVar(); v.osD = sy::OverVar(); v.osV = sy::OverVar(); v.dsA = sy::HalfBand<23>(); v.dsB = sy::HalfBand<15>(); v.dl1 = v.dl2 = v.dls = 0.f;

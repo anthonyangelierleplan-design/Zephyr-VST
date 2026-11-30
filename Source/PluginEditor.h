@@ -477,6 +477,7 @@ public:
     std::function<void()> onThemeChanged;                        // pour que la fenetre parente repeigne ses propres fonds
     std::function<void()> onSettingsTab;                         // v10 : SETTINGS en onglet (nouvelle interface)
     juce::TextButton& settingsButton() { return settingsBtn; }
+    std::unique_ptr<juce::FileChooser> chooser;                 // v10 : export / import de presets
     std::unique_ptr<juce::Component> settingsWin;                // v10 : fenetre SETTINGS (nouvelle interface)
     std::function<void()> onStyleChanged;                        // v10 : ancienne / nouvelle interface (la fenetre parente change l'onglet MATRIX)
     void applyStyle();

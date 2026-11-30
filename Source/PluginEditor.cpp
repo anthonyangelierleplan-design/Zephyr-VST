@@ -2660,16 +2660,30 @@ void ZephyrEditor::afterPreset()
 
 // ---------------------------------------------------------------- presets
 void ZephyrEditor::stepPreset (int dir)
-{
-    juce::StringArray all;
+{   // v10 : < et > suivent l'ordre du menu (Init, puis chaque categorie, puis les presets de l'utilisateur) : on ne saute plus d'une categorie a l'autre
+    struct It { int factory; juce::String user; };
+    std::vector<It> all;
     const int nf = ZephyrAudioProcessor::getNumFactoryPresets();
-    for (int i = 0; i < nf; ++i) all.add (ZephyrAudioProcessor::getFactoryPresetName (i));
+    all.push_back ({ 0, {} });
+    for (const auto& c : ZephyrAudioProcessor::getCategories())
+        for (int i = 1; i < nf; ++i) if (ZephyrAudioProcessor::getFactoryPresetCategory (i) == c) all.push_back ({ i, {} });
+    for (int i = 1; i < nf; ++i)                                                     // au cas ou une categorie manquerait a la liste
+    {
+        bool in = false; for (const auto& x : all) if (x.factory == i) { in = true; break; }
+        if (! in) all.push_back ({ i, {} });
+    }
     const auto user = proc.getUserPresetNames();
-    all.addArray (user);
-    int cur = all.indexOf (proc.presetName);
-    cur = cur < 0 ? (dir > 0 ? -1 : 0) : cur;
-    const int next = (cur + dir + all.size()) % juce::jmax (1, all.size());
-    if (next < nf) proc.loadFactoryPreset (next); else proc.loadUserPreset (all[next]);
+    juce::StringArray ucats;
+    for (const auto& u : user) { const auto c = proc.getUserPresetCategory (u); if (! ucats.contains (c)) ucats.add (c); }
+    ucats.sort (true);
+    for (const auto& c : ucats) for (const auto& u : user) if (proc.getUserPresetCategory (u) == c) all.push_back ({ -1, u });
+    int cur = -1;
+    for (int k = 0; k < (int) all.size(); ++k)
+        if ((all[(size_t) k].factory >= 0 && ZephyrAudioProcessor::getFactoryPresetName (all[(size_t) k].factory) == proc.presetName) || (all[(size_t) k].factory < 0 && all[(size_t) k].user == proc.presetName)) { cur = k; break; }
+    if (cur < 0) cur = dir > 0 ? -1 : 0;
+    const int n = (int) all.size();
+    const auto& nx = all[(size_t) ((cur + dir + n) % juce::jmax (1, n))];
+    if (nx.factory >= 0) proc.loadFactoryPreset (nx.factory); else proc.loadUserPreset (nx.user);
     afterPreset();
 }
 
@@ -2716,6 +2730,8 @@ void ZephyrEditor::presetMenu()
         m.addItem (3, "Delete \"" + proc.presetName + "\"");
     }
     m.addItem (4, "Open preset folder");
+    m.addItem (5, "Export preset...  (file to share)");                           // v10 : partager un preset avec un ami
+    m.addItem (6, "Import preset files...");
 
     juce::Component::SafePointer<ZephyrEditor> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&nameBtn), [safe, user] (int id)
@@ -2735,6 +2751,35 @@ void ZephyrEditor::presetMenu()
             });
         }
         else if (id == 4)    { pr.getPresetDir().createDirectory(); pr.getPresetDir().revealToUser(); }
+        else if (id == 5)                                                                   // exporter : le preset courant dans un fichier, ou on veut (bureau...)
+        {
+            safe->chooser = std::make_unique<juce::FileChooser> ("Export preset", juce::File::getSpecialLocation (juce::File::userDesktopDirectory).getChildFile (pr.presetName + ".zph"), "*.zph");
+            safe->chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [safe] (const juce::FileChooser& fc)
+            {
+                if (safe == nullptr) return;
+                const auto dest = fc.getResult().withFileExtension ("zph");
+                if (dest == juce::File()) return;
+                auto& p2 = safe->proc;
+                const auto name = dest.getFileNameWithoutExtension();
+                p2.saveUserPreset (name, p2.presetCategory);                                 // aussi garde dans tes presets
+                p2.getPresetDir().getChildFile (name + ".zph").copyFileTo (dest);
+                safe->afterPreset();
+            });
+        }
+        else if (id == 6)                                                                   // importer : les fichiers recus vont dans le dossier des presets
+        {
+            safe->chooser = std::make_unique<juce::FileChooser> ("Import presets", juce::File::getSpecialLocation (juce::File::userDesktopDirectory), "*.zph");
+            safe->chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems, [safe] (const juce::FileChooser& fc)
+            {
+                if (safe == nullptr) return;
+                auto& p2 = safe->proc;
+                p2.getPresetDir().createDirectory();
+                juce::String first;
+                for (const auto& f : fc.getResults())
+                    if (f.hasFileExtension ("zph") && f.copyFileTo (p2.getPresetDir().getChildFile (f.getFileName()))) if (first.isEmpty()) first = f.getFileNameWithoutExtension();
+                if (first.isNotEmpty()) { p2.loadUserPreset (first); safe->afterPreset(); }
+            });
+        }
     });
 }
 

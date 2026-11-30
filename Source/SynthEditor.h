@@ -176,6 +176,51 @@ private:
     ModuleUnit* envLinkUnit = nullptr; ModuleUnit* envFltUnit = nullptr; juce::Component* envLinkView = nullptr; juce::ComboBox* envLinkDst = nullptr; KnobUnit* envLinkAmt = nullptr;   // LINK des enveloppes
 };
 
+// v10 : page MATRIX de la nouvelle interface : routes en lignes (quantite en barre bipolaire, apercu en direct), filtres par destination,
+// sources de modulation en bas (LFO a editer) et les 8 macros
+class MatrixPage : public juce::Component, private juce::Timer
+{
+public:
+    explicit MatrixPage (ZephyrAudioProcessor&);
+    ~MatrixPage() override;
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void rebuild();                                 // changement de theme
+    struct Row; struct Tile; struct Heads; struct RouteTags; struct BigCurve;
+    void selectSource (int src);                    // tuile cliquee : LFO, ENV AMP, VELOCITY, AFTERTOUCH, WHEEL
+    int selectedSrc() const { return selSrc; }
+    ZephyrAudioProcessor& proc;
+private:
+    void timerCallback() override;
+    void layoutRows();
+    juce::String rowSignature() const;
+    std::vector<std::unique_ptr<ModuleUnit>> units;                 // plaques : matrice, sources, LFO choisi, macros
+    ModuleUnit *uMx = nullptr, *uSrc = nullptr, *uLfo = nullptr, *uMac = nullptr;
+    std::vector<std::unique_ptr<Row>> rows;
+    std::unique_ptr<Heads> heads;
+    std::unique_ptr<RouteTags> tags;
+    juce::Component rowHolder;
+    juce::Viewport rowView;
+    juce::OwnedArray<juce::TextButton> chips;
+    int filter = 0, used = 0, tick = 0;
+    juce::String sig;
+    std::vector<std::unique_ptr<Tile>> tiles;
+    int selSrc = 0; bool shownLink = false;
+    std::unique_ptr<BigCurve> bigCurve;
+    std::unique_ptr<SegmentSelector> waveSel;
+    std::vector<std::unique_ptr<juce::ComboBox>> edCombos;
+    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>> edComboAtt;
+    std::unique_ptr<LedToggle> link;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> linkAtt;
+    std::unique_ptr<LfoView> lfoView;
+    std::vector<std::unique_ptr<KnobUnit>> lfoKnobs, macroKnobs;
+    std::unique_ptr<juce::ComboBox> lfoSync;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> syncAtt;
+    std::unique_ptr<LedToggle> retrig;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> retrigAtt;
+    juce::Image tex;
+};
+
 // Fenetre redimensionnable : tout le contenu est dessine a la taille de conception puis mis a l'echelle.
 class SynthEditor : public juce::AudioProcessorEditor
 {
@@ -187,6 +232,8 @@ public:
 
 private:
     void showTab (int t);
+    void configureMatrixBtn();                      // v10 : MATRIX = volet (ancienne interface) ou onglet (nouvelle)
+    int curTab = 0;
     int designHeight() const;
     int designWidth() const;
     ZephyrLookAndFeel laf;
@@ -195,6 +242,7 @@ private:
     ZephyrEditor fx;
     std::unique_ptr<SynthPanel> synthPanel, arpPanel;
     std::unique_ptr<MatrixDrawer> matrix;
+    std::unique_ptr<MatrixPage> matrixPage;
     WoodFrame wood;
     juce::TextButton synthTab { "SYNTH" }, arpTab { "ARP" }, fxTab { "EFFECTS" }, matrixBtn { "MATRIX" };
     juce::ComponentBoundsConstrainer constrainer;

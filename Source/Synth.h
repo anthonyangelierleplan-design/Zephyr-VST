@@ -884,7 +884,7 @@ private:
     float vCrv1[kVoices] {}, vCrv2[kVoices] {}, vPw1[kVoices] {}, vPw2[kVoices] {}, vLv1[kVoices] {}, vLv2[kVoices] {};
     float vCut[kVoices] {}, vEnv[kVoices] {}, vOff1[kVoices] {}, vOff2[kVoices] {}, walk1[kVoices] {}, walk2[kVoices] {}, walkT1[kVoices] {}, walkT2[kVoices] {};
     uint64_t counter = 0; int lastNote = -1; uint32_t seed = 12345u;
-    float atTau = 0.012f, atSc = 1.f, chanAT1 = 0.f, chanATs = 0.f, wheelT = 0.f, wheel1 = 0.f;
+    float atTau = 0.012f, atSc = 1.f, chanAT1 = 0.f, chanATs = 0.f, polyMax = 0.f, wheelT = 0.f, wheel1 = 0.f;
     float lastVel = 0.8f, fxOut[kFxMod] {}, chanAT = 0.f, lastRnd = 0.f, lastKey = 0.f;
 
     int findKey (int note) const { for (int i = 0; i < nKeys; ++i) if (keys[i].note == note) return i; return -1; }
@@ -1038,7 +1038,8 @@ private:
         src[MsEnv] = e; src[MsVel] = lastVel; src[MsWheel] = wheel;
         float ae = 0.f, pa = 0.f; for (auto& v : voices) if (v.active) { ae = std::max (ae, P.envLink ? v.e2.v : v.aenv.v); pa = std::max (pa, v.patS); }
         src[MsAmpEnv] = ae; src[MsKey] = lastKey; src[MsRandom] = lastRnd; 
-        src[MsChanAT] = chanATs; src[MsPolyAT] = std::max (pa, chanATs);
+        polyMax = pa;                                                         // v10 : AFTERTOUCH = la touche la plus appuyee (clavier a aftertouch polyphonique, comme le Hydrasynth)
+        src[MsChanAT] = std::max (chanATs, pa); src[MsPolyAT] = std::max (pa, chanATs);
         float acc[kFxMod] {};
         for (const auto& sl : P.slot)
             if (sl.src > 0 && sl.amt != 0.f && fxIndex (sl.dst) >= 0) acc[fxIndex (sl.dst)] += slotMod (sl.src, src[sl.src], sl.amt, sl.dir) / modNative (sl.dst);
@@ -1110,7 +1111,7 @@ private:
         src[MsEnv] = fe; src[MsVel] = v.vel; src[MsWheel] = wheelV;
         src[MsAmpEnv] = e2v; src[MsKey] = std::max (-1.f, std::min (1.f, (v.pitch - 60.f) / 48.f)); src[MsRandom] = v.rndv;
         v.pat1 += (v.pat - v.pat1) * atSc; v.patS += (v.pat1 - v.patS) * atSc;      // aftertouch polyphonique : 2 lisseurs (les pas de 1/127 ne craquent plus dans un filtre resonant)
-        src[MsChanAT] = chanATs; src[MsPolyAT] = perNoteAT ? v.patS : std::max (v.patS, chanATs);
+        src[MsChanAT] = std::max (chanATs, polyMax); src[MsPolyAT] = perNoteAT ? v.patS : std::max (v.patS, chanATs);
         v.nBendS += (v.nBend - v.nBendS) * atSc;
         float md[kNumModDst] {};
         for (const auto& s : P.slot)

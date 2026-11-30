@@ -135,8 +135,12 @@ public:
     LaneEditor (ZephyrAudioProcessor&, int lane);
     ~LaneEditor() override { stopTimer(); }
     void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent& e) override { grabKeyboardFocus(); if (grid != nullptr) grid->pushUndo(); apply (e); }
-    void mouseDrag (const juce::MouseEvent& e) override { apply (e); }
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    struct Kind { int type; int n; const juce::StringArray* names; juce::String baseId; };   // v10 : 0 continu, 1 tout-ou-rien, 2 choix a n crans
+    Kind kind() const;
     bool keyPressed (const juce::KeyPress& k) override { return grid != nullptr && grid->keyPressed (k); }   // v7 : CTRL+Z / CTRL+D aussi depuis les pistes
     void randomize();
     void clear();
@@ -144,6 +148,9 @@ public:
 private:
     void timerCallback() override { const int c = proc.arpStepShown.load(); if (c != shown) { shown = c; repaint(); } }
     void apply (const juce::MouseEvent&);
+    juce::Rectangle<float> cellRect (int k) const;
+    int cellAt (float x) const;
+    int dragCell = -1; float paintVal = 1.f;
     ZephyrAudioProcessor& proc;
     int lane, shown = -2;
 };

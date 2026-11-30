@@ -191,7 +191,7 @@ const std::vector<SynDef>& synDefs()
         C ("s_fmDir", "FM Direction", "2>1|1>2|Both", 0);  C ("s_fmRatio", "FM Ratio", "Free|1:2|2:3|1:1|3:2|2:1|3:1|4:1|5:1|7:1|7:2|x1.41|5:2|9:2|6:1|8:1|x2.76|x5.4", 0);  C ("s_fmWave", "FM Wave", "Osc|Sine|Tri|Square", 0);
         F ("s_fmFine", "FM Fine", -1, 1, 0);  F ("s_fmAtt", "FM Attack", 0, 1, 0);  F ("s_fmDec", "FM Decay", 0, 1, 0.4f);
         F ("s_fmEnvAmt", "FM Env Amount", 0, 1, 0);  F ("s_fmVel", "FM Velocity", 0, 1, 0);  F ("s_fmAT", "FM Aftertouch", 0, 1, 0);
-        C ("s_arpType", "Arp Type", "Arp|Seq", 0);  B ("s_seqRec", "Step Record", false);
+        C ("s_arpType", "Arp Type", "Arp|Seq|Lanes", 0);  B ("s_seqRec", "Step Record", false);
         { juce::StringArray br; for (int k = 1; k <= 24; ++k) br.add ("+/-" + juce::String (k) + " st"); C ("s_bendRange", "Pitch Bend Range", br.joinIntoString ("|"), 1); }
         F ("s_fltLfo", "Filter LFO2 Amount", 0, 1, 0);
         C ("s_arpRatchet", "Arp Ratchet", "1x|2x|3x|4x", 0);  B ("s_arpTriplet", "Arp Triplet", false);
@@ -955,7 +955,8 @@ zephyr::SynthParams ZephyrAudioProcessor::readSynth()
     arpParams.len = n() + 1;
     for (int k = 0; k < kLanes; ++k) { arpParams.laneLen[k] = n() + 1; s.lane[k].dst = n(); s.lane[k].amt = f(); s.lane[k].glide = f(); }
     s.fmDir = n(); s.fmRatio = n(); s.fmWave = n(); s.fmFine = f(); s.fmAtt = f(); s.fmDec = f(); s.fmEnvAmt = f(); s.fmVel = f(); s.fmAT = f();
-    arpParams.seq = n() == 1; seqRec = b();
+    { const int ty = n(); arpParams.seq = ty >= 1; arpParams.lanesOnly = ty == 2; if (ty == 2) arpThru = true; }   // v10 : LANES = l'horloge du SEQ sans notes, les touches jouent
+    seqRec = b();
     bendRange = (float) (n() + 1);
     s.fltLfo = f();
     arpParams.ratchet = n() + 1; arpTriplet = b();
@@ -1045,7 +1046,7 @@ void ZephyrAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 
         // ---- evenements du bloc : MIDI direct, ou arpegiateur (qui genere ses propres notes)
         evs.clear();
-        const bool recActive = arpParams.seq && seqRec;                    // enregistrement pas a pas : les touches jouent normalement et remplissent les pas
+        const bool recActive = arpParams.seq && ! arpParams.lanesOnly && seqRec;                    // enregistrement pas a pas : les touches jouent normalement et remplissent les pas
         zephyr::ArpParams ap = arpParams;
         if (ap.seq && ap.on == 0) ap.on = 1;                               // TYPE SEQ : le sequenceur joue meme ARP eteint (les touches transposent le motif)
         if (recActive) ap.on = 0;

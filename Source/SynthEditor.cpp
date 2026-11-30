@@ -427,39 +427,147 @@ void StepGrid::clear() { pushUndo(); for (int k = 0; k < 16; ++k) { proc.arpPat.
 
 LaneEditor::LaneEditor (ZephyrAudioProcessor& p, int l) : proc (p), lane (l) { startTimerHz (20); setWantsKeyboardFocus (true); }
 
+// v10 : que pilote la piste ? reglage continu (barre), choix a crans (le pas affiche son cran) ou tout-ou-rien (case allumee / eteinte)
+LaneEditor::Kind LaneEditor::kind() const
+{
+    static const juce::StringArray stutMode { "REPEAT", "REv10SE", "GATE", "OFFBEAT" };
+    static const juce::StringArray stutDiv  { "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64" };
+    static const juce::StringArray stutFeel { "STR", "TRI", "DOT" };
+    const int d = paramInt (proc.apvts, "s_lane" + juce::String (lane + 1) + "Dst");
+    if (d == MdStutOn)   return { 1, 2, nullptr, {} };
+    if (d == MdStutMode) return { 2, 4, &stutMode, "stutMode" };
+    if (d == MdStutDiv)  return { 2, 7, &stutDiv, "stutDiv" };
+    if (d == MdStutFeel) return { 2, 3, &stutFeel, "stutFeel" };
+    return { 0, 0, nullptr, {} };
+}
+
+// geometrie : 16 cases carrees, groupes de 4 bien separes (1, 5, 9, 13 marques au-dessus)
+juce::Rectangle<float> LaneEditor::cellRect (int k) const
+{
+    const float gG = 14.f, gap = 4.f, top = 13.f;
+    const float cs = juce::jmax (8.f, juce::jmin ((float) getHeight() - top - 2.f, ((float) getWidth() - 3.f * gG - 15.f * gap) / 16.f));
+    const float total = 16.f * cs + 15.f * gap + 3.f * gG;
+    const float x0 = ((float) getWidth() - total) * 0.5f;
+    return { x0 + (float) k * (cs + gap) + (float) (k / 4) * gG, top + ((float) getHeight() - top - cs) * 0.5f, cs, cs };
+}
+
+int LaneEditor::cellAt (float x) const
+{
+    int best = 0; float bd = 1.0e9f;
+    for (int k = 0; k < 16; ++k) { const float d = std::abs (cellRect (k).getCentreX() - x); if (d < bd) { bd = d; best = k; } }
+    return best;
+}
+
 void LaneEditor::paint (juce::Graphics& g)
 {
-    const float W = (float) getWidth(), cw = stepW (W), H = (float) getHeight();
     const int len = paramInt (proc.apvts, "s_lane" + juce::String (lane + 1) + "Len") + 1;
     const int cur = shown >= 0 ? shown % len : -1;
+    const auto kd = kind();
+    for (int q = 1; q < 4; ++q)                                                       // separation des groupes de 4
+    {
+        const float x = (cellRect (q * 4 - 1).getRight() + cellRect (q * 4).getX()) * 0.5f;
+        g.setColour (look::print.withAlpha (0.18f)); g.fillRect (x - 0.5f, 4.f, 1.f, (float) getHeight() - 8.f);
+    }
     for (int k = 0; k < 16; ++k)
     {
+        const auto c = cellRect (k);
         const float dim = k < len ? 1.f : 0.3f, v = proc.arpPat.lane[lane][k].load();
-        auto cell = juce::Rectangle<float> (stepX (W, k) + 2.f, 2.f, cw - 4.f, H - 4.f);
-        drawWell (g, cell);
-        g.setColour (look::print.withAlpha (0.06f * dim));
-        for (int q = 1; q < 4; ++q) g.fillRect (cell.getX() + 2.f, cell.getY() + cell.getHeight() * (float) q / 4.f, cell.getWidth() - 4.f, 1.f);
-        if (v > 0.001f)
+        if (k % 4 == 0)                                                              // debut de groupe : numero et filet de couleur
         {
-            auto bar = cell.reduced (3.f); bar = bar.withTop (bar.getBottom() - bar.getHeight() * v);
-            g.setGradientFill (juce::ColourGradient (ledCol().brighter (0.3f).withAlpha (dim), bar.getX(), bar.getY(), ledCol().darker (0.6f).withAlpha (dim), bar.getX(), bar.getBottom(), false));
-            g.fillRoundedRectangle (bar, 2.f);
-            g.setColour (juce::Colours::white.withAlpha (0.55f * dim)); g.fillRect (bar.getX(), bar.getY(), bar.getWidth(), 1.5f);
+            g.setColour (ledCol().withAlpha (0.9f * dim)); g.fillRect (c.getX(), c.getY() - 4.f, c.getWidth(), 2.f);
+            g.setFont (bold (10.f)); g.setColour (ledCol().brighter (0.3f).withAlpha (dim));
+            g.drawText (juce::String (k + 1), (int) c.getX(), 0, (int) c.getWidth(), 10, juce::Justification::centredLeft, false);
         }
-        if (k == cur) { g.setColour (juce::Colours::white.withAlpha (0.9f)); g.drawRoundedRectangle (juce::Rectangle<float> (stepX (W, k) + 1.f, 1.f, cw - 2.f, H - 2.f), 3.f, 2.f); }
+        drawWell (g, c);
+        const auto in = c.reduced (2.5f);
+        if (kd.type == 1)                                                            // tout ou rien
+        {
+            if (v >= 0.5f) { g.setColour (ledCol().withAlpha (dim)); g.fillRoundedRectangle (in, 2.5f); g.setColour (juce::Colours::white.withAlpha (0.35f * dim)); g.fillRect (in.getX(), in.getY(), in.getWidth(), 1.5f); }
+        }
+        else if (kd.type == 2)                                                       // choix : le cran qui jouera
+        {
+            const int n = kd.n, step = juce::jlimit (0, n - 1, juce::roundToInt (v * (float) (n - 1)));
+            const int base = kd.baseId.isNotEmpty() ? paramInt (proc.apvts, kd.baseId) : 0;
+            const int idx = juce::jlimit (0, n - 1, base + step);
+            g.setColour (ledCol().withAlpha ((step > 0 ? 0.55f : 0.22f) * dim)); g.fillRoundedRectangle (in, 2.5f);
+            g.setColour (look::print.withAlpha (dim)); g.setFont (bold (juce::jmin (11.f, c.getWidth() * 0.3f)));
+            g.drawFittedText ((*kd.names)[idx], in.toNearestInt(), juce::Justification::centred, 2, 0.7f);
+        }
+        else if (v > 0.001f)                                                         // continu : la case se remplit
+        {
+            auto bar = in.withTop (in.getBottom() - in.getHeight() * v);
+            g.setGradientFill (juce::ColourGradient (ledCol().brighter (0.3f).withAlpha (dim), bar.getX(), bar.getY(), ledCol().darker (0.5f).withAlpha (dim), bar.getX(), bar.getBottom(), false));
+            g.fillRoundedRectangle (bar, 2.f);
+            g.setColour (juce::Colours::white.withAlpha (0.5f * dim)); g.fillRect (bar.getX(), bar.getY(), bar.getWidth(), 1.5f);
+        }
+        if (k == dragCell && kd.type == 0)                                           // valeur exacte pendant le reglage
+        {
+            g.setColour (look::print); g.setFont (bold (10.f));
+            g.drawText (juce::String (juce::roundToInt (v * 100.f)), c.toNearestInt(), juce::Justification::centred, false);
+        }
+        if (k == cur) { g.setColour (juce::Colours::white.withAlpha (0.9f)); g.drawRoundedRectangle (c.expanded (1.5f), 3.f, 2.f); }
     }
+}
+
+void LaneEditor::mouseDown (const juce::MouseEvent& e)
+{
+    grabKeyboardFocus();
+    if (grid != nullptr) grid->pushUndo();
+    const auto kd = kind();
+    const int k = cellAt (e.position.x);
+    auto& slot = proc.arpPat.lane[lane][k];
+    if (e.mods.isPopupMenu()) { slot = 0.f; paintVal = 0.f; }                      // clic droit : a zero
+    else if (kd.type == 1) { paintVal = slot.load() >= 0.5f ? 0.f : 1.f; slot = paintVal; }
+    else if (kd.type == 2) { const int n = kd.n, s = juce::roundToInt (slot.load() * (float) (n - 1)); slot = (float) ((s + 1) % n) / (float) (n - 1); }
+    else apply (e);
+    repaint();
+}
+
+void LaneEditor::mouseDrag (const juce::MouseEvent& e)
+{
+    const auto kd = kind();
+    if (kd.type == 0) { apply (e); return; }
+    if (kd.type == 1 && ! e.mods.isPopupMenu()) { proc.arpPat.lane[lane][cellAt (e.position.x)] = paintVal; repaint(); }   // glisser : peindre le meme etat
+}
+
+void LaneEditor::mouseUp (const juce::MouseEvent&) { dragCell = -1; repaint(); }
+
+void LaneEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    const auto kd = kind();
+    const int k = cellAt (e.position.x);
+    auto& slot = proc.arpPat.lane[lane][k];
+    const float dir = (w.deltaY > 0.f) ? 1.f : -1.f;
+    if (grid != nullptr) grid->pushUndo (300 + lane * 16 + k);
+    if (kd.type == 2) { const int n = kd.n, s = juce::jlimit (0, n - 1, juce::roundToInt (slot.load() * (float) (n - 1)) + (int) dir); slot = (float) s / (float) (n - 1); }
+    else if (kd.type == 1) slot = dir > 0.f ? 1.f : 0.f;
+    else slot = juce::jlimit (0.f, 1.f, slot.load() + dir * 0.05f);
+    repaint();
 }
 
 void LaneEditor::apply (const juce::MouseEvent& e)
 {
-    const int k = stepAt ((float) getWidth(), (float) e.x);
-    float v = 1.f - (float) (e.y - 5) / (float) (getHeight() - 10);
+    const int k = cellAt (e.position.x);
+    const auto c = cellRect (k);
+    float v = 1.f - (e.position.y - c.getY()) / juce::jmax (1.f, c.getHeight());
     v = juce::jlimit (0.f, 1.f, v);
     if (v < 0.04f) v = 0.f;
     proc.arpPat.lane[lane][k] = e.mods.isPopupMenu() ? 0.f : v;
+    dragCell = k;
     repaint();
 }
-void LaneEditor::randomize() { juce::Random r; for (int k = 0; k < 16; ++k) proc.arpPat.lane[lane][k] = r.nextFloat() < 0.15f ? 0.f : r.nextFloat(); repaint(); }
+void LaneEditor::randomize()
+{
+    juce::Random r; const auto kd = kind();
+    for (int k = 0; k < 16; ++k)
+    {
+        float v = r.nextFloat() < 0.15f ? 0.f : r.nextFloat();
+        if (kd.type == 1) v = r.nextFloat() < 0.4f ? 1.f : 0.f;
+        else if (kd.type == 2) v = (float) r.nextInt (kd.n) / (float) (kd.n - 1);
+        proc.arpPat.lane[lane][k] = v;
+    }
+    repaint();
+}
 void LaneEditor::clear() { for (int k = 0; k < 16; ++k) proc.arpPat.lane[lane][k] = 0.f; repaint(); }
 
 
@@ -640,14 +748,15 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
     auto modeSel = [this] (juce::Component& parent)
     {
         auto* ap = &proc.apvts;
-        auto s = std::make_unique<FuncSelector> (juce::StringArray { "OFF", "ARP", "SEQ" },
-            [ap] { return paramInt (*ap, "s_arpType") == 1 ? 2 : (paramInt (*ap, "s_arpOn") != 0 ? 1 : 0); },
+        auto s = std::make_unique<FuncSelector> (juce::StringArray { "OFF", "ARP", "SEQ", "LANES" },        // v10 : LANES = pistes de modulation seules, touches normales
+            [ap] { return paramInt (*ap, "s_arpType") == 2 ? 3 : paramInt (*ap, "s_arpType") == 1 ? 2 : (paramInt (*ap, "s_arpOn") != 0 ? 1 : 0); },
             [ap] (int m)
             {
                 auto put = [ap] (const char* id, float real) { if (auto* q = ap->getParameter (id)) q->setValueNotifyingHost (q->convertTo0to1 (real)); };
                 if (m == 0) { put ("s_arpOn", 0.f); put ("s_arpType", 0.f); put ("s_seqRec", 0.f); }
                 else if (m == 1) { if (paramInt (*ap, "s_arpOn") == 0) put ("s_arpOn", 1.f); put ("s_arpType", 0.f); put ("s_seqRec", 0.f); }
-                else { if (paramInt (*ap, "s_arpOn") == 0) put ("s_arpOn", 1.f); put ("s_arpType", 1.f); }
+                else if (m == 2) { if (paramInt (*ap, "s_arpOn") == 0) put ("s_arpOn", 1.f); put ("s_arpType", 1.f); }
+                else { if (paramInt (*ap, "s_arpOn") == 0) put ("s_arpOn", 1.f); put ("s_arpType", 2.f); put ("s_seqRec", 0.f); }
             });
         auto* r = s.get(); parent.addAndMakeVisible (*r); owned.push_back (std::move (s)); return r;
     };
@@ -720,22 +829,33 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
             {
                 for (juce::Component* c : { (juce::Component*) dirSeg, (juce::Component*) octSeg, (juce::Component*) t5, (juce::Component*) t6 }) c->setVisible (modern::on);
                 for (juce::Component* c : { (juce::Component*) dir, (juce::Component*) oct }) c->setVisible (! modern::on);
-                if (modern::on)                                                   // v10 : une colonne, de haut en bas : mode, direction, octaves, jeu, POLY
+                if (modern::on)                                                   // v10 : la colonne ne montre que ce qui sert au mode choisi (OFF / ARP / SEQ / LANES)
                 {
+                    const int md = (paramInt (proc.apvts, "s_arpType") == 2 ? 3 : paramInt (proc.apvts, "s_arpType") == 1 ? 2 : (paramInt (proc.apvts, "s_arpOn") != 0 ? 1 : 0));
                     const int x = r.getX(), w = r.getWidth(); int y = r.getY() + 2;
-                    for (auto* t : { t1, t4, t5, t6, tp }) t->size = 12.f;               // v10 : intitules plus grands (lisibilite)
-                    t1->setBounds (x, y, w, 15); on->setBounds (x, y + 18, w, 42); y += 70;
-                    t5->setBounds (x, y, w, 15); dirSeg->setBounds (x, y + 18, w, 42); y += 70;
-                    t6->setBounds (x, y, w, 15); octSeg->setBounds (x, y + 18, juce::jmin (w, 260), 38); y += 66;
-                    t4->setBounds (x, y, w, 15);
-                    const int bw = w / 3;
-                    hold->setBounds (x, y + 18, bw - 4, 34); free->setBounds (x + bw, y + 18, bw - 4, 34); thru->setBounds (x + 2 * bw, y + 18, w - 2 * bw, 34); y += 62;
-                    trip->setVisible (paramInt (proc.apvts, "s_arpTriplet") != 0);
+                    for (juce::Component* c : { (juce::Component*) dirSeg, (juce::Component*) octSeg, (juce::Component*) t5, (juce::Component*) t6 }) c->setVisible (false);
+                    for (auto* t : { t1, t4 }) t->size = 12.f;
+                    t1->text = "MODE";
+                    t1->setBounds (x, y, w, 15); on->setBounds (x, y + 18, w, 44); y += 74;
+                    dir->setVisible (md == 1); oct->setVisible (md == 1);                // ARP : deux gros potards crantes
+                    if (md == 1) { const int dw = (int) ((float) w * 0.56f); dir->setBounds (x - 4, y, dw, 176); oct->setBounds (x + dw, y, w - dw, 176); y += 184; }
+                    const bool play = md != 0;
+                    t4->setVisible (play); hold->setVisible (play && md != 3); thru->setVisible (play && md != 3); free->setVisible (play);
+                    if (play)
+                    {
+                        t4->setBounds (x, y, w, 15);
+                        const int bw = w / 3;
+                        if (md == 3) free->setBounds (x, y + 18, w, 34);                 // LANES : seulement RUN (les pistes tournent sans toucher le clavier)
+                        else { hold->setBounds (x, y + 18, bw - 4, 34); free->setBounds (x + bw, y + 18, bw - 4, 34); thru->setBounds (x + 2 * bw, y + 18, w - 2 * bw, 34); }
+                        y += 62;
+                    }
+                    trip->setVisible (play && paramInt (proc.apvts, "s_arpTriplet") != 0);
+                    tap->setVisible (play);
                     if (trip->isVisible()) { trip->setBounds (x, y, w / 2 - 4, 32); tap->setBounds (x + w / 2 + 4, y, w - w / 2 - 4, 32); }
                     else tap->setBounds (x, y, w, 32);
                     y += 44;
-                    tp->setBounds (x, y, 180, 15);
-                    shift->setBounds (x, y + 12, 90, r.getBottom() - y - 12); clus->setBounds (x + 90, y + 12, 90, r.getBottom() - y - 12);
+                    for (juce::Component* c : { (juce::Component*) tp, (juce::Component*) shift, (juce::Component*) clus }) c->setVisible (md == 1);
+                    if (md == 1) { tp->size = 12.f; tp->setBounds (x, y, 180, 15); shift->setBounds (x, y + 16, 90, 100); clus->setBounds (x + 90, y + 16, 90, 100); }
                     return;
                 }
                 const int w = r.getWidth(), kw = juce::jmin (112, (int) (w * 0.2f)), sw2 = juce::jmin (66, (int) (w * 0.115f));
@@ -764,11 +884,14 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
             refreshers.push_back ([=] { dimmed (rate, paramInt (proc.apvts, "s_arpSync") == 0); });
             u->layoutFn = [=] (juce::Rectangle<int> r)
             {
-                if (modern::on)                                                   // v10 : division en haut, les 4 potards dessous
+                if (modern::on)                                                   // v10 : horloge sur une ligne (division + potards) ; LANES : sans GATE ni CHANCE (pas de notes)
                 {
-                    ts->setBounds (r.getX(), r.getY(), 80, 10); sync->setBounds (r.getX(), r.getY() + 12, 170, 28);
-                    const int cw = r.getWidth() / 4, y = r.getY() + 48;
-                    int x = r.getX(); for (auto* k : { rate, chance, gate, swing }) { k->setBounds (x, y, cw, juce::jmin (r.getBottom() - y, cw + 30)); x += cw; }
+                    const int md = (paramInt (proc.apvts, "s_arpType") == 2 ? 3 : paramInt (proc.apvts, "s_arpType") == 1 ? 2 : (paramInt (proc.apvts, "s_arpOn") != 0 ? 1 : 0));
+                    ts->setBounds (r.getX(), r.getY(), 120, 10); sync->setBounds (r.getX(), r.getY() + 14, 128, 28);
+                    chance->setVisible (md != 3); gate->setVisible (md != 3);
+                    std::vector<KnobUnit*> ks { rate, swing }; if (md != 3) { ks.push_back (gate); ks.push_back (chance); }
+                    const int x0 = r.getX() + 136, cw = (r.getRight() - x0) / 4;
+                    int x = x0; for (auto* k : ks) { k->setBounds (x, r.getY() - 2, cw, r.getHeight() + 2); x += cw; }
                     return;
                 }
                 ts->setBounds (r.getX(), r.getY(), 80, 10); sync->setBounds (r.getX(), r.getY() + 12, 150, 28);
@@ -889,6 +1012,19 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
                     if (auto* q = proc.apvts.getParameter ("s_lane" + juce::String (i + 1) + "Dst")) q->setValueNotifyingHost (0.f);
                     relayout();
                 }));
+            {   // v10 : une destination a crans (STUT ENGAGE, DIV...) passe AMOUNT a 100 % : chaque case joue exactement son cran
+                auto lastDst = std::make_shared<std::array<int, kLanes>>(); lastDst->fill (-1);
+                refreshers.push_back ([this, lanes, lastDst]
+                {
+                    for (int i = 0; i < kLanes; ++i)
+                    {
+                        const int d = paramInt (proc.apvts, "s_lane" + juce::String (i + 1) + "Dst");
+                        if ((*lastDst)[(size_t) i] >= 0 && d != (*lastDst)[(size_t) i] && (*lanes)[(size_t) i].ed->kind().type != 0)
+                            if (auto* q = proc.apvts.getParameter ("s_lane" + juce::String (i + 1) + "Amt")) q->setValueNotifyingHost (q->convertTo0to1 (1.f));
+                        if ((*lastDst)[(size_t) i] != d) { (*lastDst)[(size_t) i] = d; (*lanes)[(size_t) i].ed->repaint(); }
+                    }
+                });
+            }
             {   // la liste suit les destinations choisies (menu, preset, projet)
                 auto shownMask = std::make_shared<int> (-1);
                 refreshers.push_back ([laneUsed, shownMask, u]
@@ -907,27 +1043,29 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
                 u->title = modern::on ? juce::String ("MODULATION LANES  (each drives any destination, with its own length)") : u->title;
                 if (modern::on)                                                   // v10 : pistes utilisees seulement, compactes : pas presque carres
                 {
-                    const int rh = r.getHeight() / kLanes;
+                    const int rh = 100;                                             // v10 : deux lignes par piste : reglages en haut, grandes cases en dessous
                     int row = 0;
                     for (int i = 0; i < kLanes; ++i)
                     {
                         auto& l = (*lanes)[(size_t) i];
-                        const bool shown = laneUsed (i);
+                        const bool shown = laneUsed (i) && (row + 1) * rh <= r.getHeight() - 34;
                         for (juce::Component* c : { (juce::Component*) l.dst, (juce::Component*) l.len, (juce::Component*) l.amt, (juce::Component*) l.glide, (juce::Component*) l.ed, (juce::Component*) l.rnd, (juce::Component*) l.clr, (juce::Component*) l.tg })
                             c->setVisible (shown);
                         if (! shown) continue;
                         (*xs)[(size_t) i]->setVisible (true);
                         const int y0 = r.getY() + (row++) * rh;
                         l.card->setVisible (true); l.card->setBounds (r.getX(), y0 + 2, r.getWidth(), rh - 4);
-                        const int y = y0 + 3, x = r.getX() + 10, h = rh - 8;
-                        (*xs)[(size_t) i]->setBounds (x + 124, y + 1, 26, 12);
-                        l.tg->setBounds (x, y + 1, 60, 12);
-                        l.dst->setBounds (x, y + 14, 150, 20);
-                        l.len->setBounds (x, y + 37, 88, 20); l.rnd->setBounds (x + 92, y + 37, 28, 20); l.clr->setBounds (x + 122, y + 37, 28, 20);
-                        l.amt->setBounds (x + 160, y, 80, h); l.glide->setBounds (x + 240, y, 80, h);
-                        const int ew = r.getRight() - 10 - (x + 330);
-                        const int eh = juce::jmin (h - 4, (int) (((float) ew - 3.f * 7.f) / 16.f * 1.1f));
-                        l.ed->setBounds (x + 330, y + (h - eh) / 2, ew, eh);
+                        const int x = r.getX() + 12, right = r.getRight() - 10;
+                        const bool cont = l.ed->kind().type == 0;                          // reglage continu : AMOUNT / GLIDE ; a crans : la case dit tout
+                        l.amt->setVisible (cont); l.glide->setVisible (cont);
+                        l.tg->setBounds (x, y0 + 10, 56, 14);
+                        l.dst->setBounds (x + 60, y0 + 7, 300, 24);
+                        l.len->setBounds (x + 370, y0 + 8, 104, 22); l.rnd->setBounds (x + 480, y0 + 8, 62, 22); l.clr->setBounds (x + 548, y0 + 8, 62, 22);
+                        (*xs)[(size_t) i]->setBounds (right - 30, y0 + 9, 26, 16);
+                        const int ry = y0 + 34, rH = rh - 40;
+                        int ex = x;
+                        if (cont) { l.amt->setBounds (x - 4, ry - 4, 62, rH + 6); l.glide->setBounds (x + 58, ry - 4, 62, rH + 6); ex = x + 124; }
+                        l.ed->setBounds (ex, ry, right - ex, rH);
                     }
                     addB->setEnabled (row < kLanes);
                     addB->setBounds (r.getX(), r.getY() + row * rh + 8, 150, 26);
@@ -951,7 +1089,15 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
                 }
             };
         }
-        startTimerHz (10);                                                // v5 : la page ARP rafraichit aussi ses reglages grises
+        {   // v10 : OFF / ARP / SEQ / LANES : la page montre seulement ce qui sert
+            auto lastMode = std::make_shared<int> (-1);
+            refreshers.push_back ([this, lastMode]
+            {
+                const int m = (paramInt (proc.apvts, "s_arpType") == 2 ? 3 : paramInt (proc.apvts, "s_arpType") == 1 ? 2 : (paramInt (proc.apvts, "s_arpOn") != 0 ? 1 : 0));
+                if (m != *lastMode) { *lastMode = m; resized(); for (auto& u : units) { u->resized(); u->repaint(); } }
+            });
+        }
+        startTimerHz (10);                                                // la page ARP rafraichit aussi ses reglages grises
         return;
     }
 
@@ -1307,13 +1453,16 @@ void SynthPanel::resized()
             x += w + gap;
         }
     };
-    if (page == 1 && modern::on)                                          // v10 (nouvelle interface) : colonne ARP / horloge a gauche, grille et pistes a droite
+    if (page == 1 && modern::on)                                          // v10 : colonne MODE / reglages + horloge compacte a gauche ; grille et pistes a droite (LANES : les pistes prennent toute la hauteur)
     {
-        const int lw = 420, rx = 10 + lw + gap, rw = W - 10 - rx;
-        units[0]->fullHeight = 500; units[0]->setBounds (10, 0, lw, 500);
-        units[1]->fullHeight = getHeight() - 508; units[1]->setBounds (10, 508, lw, getHeight() - 508);
+        const int md = (paramInt (proc.apvts, "s_arpType") == 2 ? 3 : paramInt (proc.apvts, "s_arpType") == 1 ? 2 : (paramInt (proc.apvts, "s_arpOn") != 0 ? 1 : 0));
+        const int lw = 420, rx = 10 + lw + gap, rw = W - 10 - rx, clockH = 126;
+        units[0]->fullHeight = getHeight() - clockH - gap; units[0]->setBounds (10, 0, lw, units[0]->fullHeight);
+        units[1]->fullHeight = clockH; units[1]->setBounds (10, getHeight() - clockH, lw, clockH);
+        units[2]->setVisible (md != 3);
+        const int ly = md == 3 ? 0 : 158;
         units[2]->fullHeight = 150; units[2]->setBounds (rx, 0, rw, 150);
-        units[3]->fullHeight = getHeight() - 158; units[3]->setBounds (rx, 158, rw, getHeight() - 158);
+        units[3]->fullHeight = getHeight() - ly; units[3]->setBounds (rx, ly, rw, getHeight() - ly);
         paintFacade (tex, W, getHeight(), false);
         return;
     }

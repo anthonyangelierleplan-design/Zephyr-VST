@@ -101,6 +101,7 @@ struct ArpParams
     float chance = 1.f;    // probabilite de jouer un pas actif
     bool seq = false;      // mode SEQ : une note memorisee par pas (au lieu des touches tenues)
     bool free = false;     // les pistes de modulation tournent meme sans touche tenue
+    bool lanesOnly = false; // v10 : mode LANES : seules les pistes de modulation tournent, les touches jouent normalement
     int len = 8;           // longueur du motif de notes (1..16)
     int laneLen[kArpLanes] { 8, 8, 8, 8, 8, 8, 8, 8 };
     float shift = 0.f;     // mode POLY : SHIFT, decale chaque VCO d'une fraction de pas differente
@@ -246,7 +247,7 @@ public:
                 enterStep (cs);
                 active = false; nCur = 0;
                 tieNow = false;
-                if (pat != nullptr && P.seq && (nKeys > 0 || P.free))
+                if (pat != nullptr && P.seq && ! P.lanesOnly && (nKeys > 0 || P.free))
                 {
                     const int pos = cs % patLen();
                     const int st = pat->step[pos].load();
@@ -314,7 +315,7 @@ public:
                     }
                     rot = (rot + 1) % kVco;
                 }
-                else if (pat != nullptr && nKeys > 0)
+                else if (pat != nullptr && ! P.lanesOnly && nKeys > 0)
                 {
                     const int pos = cs % patLen();
                     const int st = pat->step[pos].load();

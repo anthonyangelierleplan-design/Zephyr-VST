@@ -975,12 +975,7 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
         };
     }
 
-    // ---- bandeau du bas (indices 7..11) : wavefolder, macros, jeu
-    {
-        auto* u = unit ("WAVEFOLDER");
-        auto* a = knob (*u, "s_fold", "FOLD"); auto* b = knob (*u, "s_foldSym", "SYMMETRY", "-", "+");
-        u->layoutFn = [=] (juce::Rectangle<int> r) { const int cw = juce::jmin (96, r.getWidth() / 2 - 2); place (r, { a, b }, (r.getWidth() - 2 * cw) / 2, cw); };
-    }
+    // ---- bandeau du bas (indices 7..11) : macros, jeu, FM, ARP, POLY-MOD (v10 : le WAVEFOLDER est devenu un module du rack EFFECTS)
     {
         auto* u = unit ("MACROS");
         auto ks = std::make_shared<std::vector<KnobUnit*>>();
@@ -1209,7 +1204,7 @@ void SynthPanel::resized()
         units[3]->fullHeight = 496; units[3]->setBounds (cx + srcW + gap, 0, fltW, 496);
         const int eh[3] { 146, 146, 188 }; int y = 0;
         for (int k = 0; k < 3; ++k) { units[(size_t) (4 + k)]->fullHeight = eh[k]; units[(size_t) (4 + k)]->setBounds (W - 10 - envW, y, envW, eh[k]); y += eh[k] + gap; }
-        row (504, 224, { { 10, 430.f }, { 12, 210.f }, { 7, 168.f }, { 8, 298.f }, { 9, 250.f }, { 11, 190.f } });
+        row (504, 224, { { 9, 450.f }, { 11, 230.f }, { 7, 330.f }, { 8, 290.f }, { 10, 210.f } });
     }
     paintFacade (tex, W, getHeight(), false);
 }

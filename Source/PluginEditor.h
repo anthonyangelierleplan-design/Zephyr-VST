@@ -3,6 +3,7 @@
 #include <map>
 #include <tuple>
 #include "PluginProcessor.h"
+#include "ModernUi.h"
 
 namespace look
 {
@@ -51,6 +52,7 @@ constexpr int kHeaderH = 84;      // hauteur de l'en-tete (prisme / oscilloscope
 constexpr int kDesignW = 1600;    // largeur de conception des editeurs
 constexpr int kCheek = 30;        // largeur des flancs en bois
 constexpr int kFxH = 820;         // hauteur de conception de l'editeur d'effets
+constexpr int kFoldNode = 99;     // v10 : module WAVEFOLDER du rack (synthe) : pas un noeud audio du moteur, il agit dans chaque voix
 
 class ZephyrEditor;
 class RackView;
@@ -68,6 +70,7 @@ public:
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool over, bool down) override;
     void drawButtonText (juce::Graphics&, juce::TextButton&, bool over, bool down) override;
     void drawComboBox (juce::Graphics&, int w, int h, bool down, int bx, int by, int bw, int bh, juce::ComboBox&) override;
+    void positionComboBoxText (juce::ComboBox&, juce::Label&) override;
     void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos,
                            float startAngle, float endAngle, juce::Slider&) override;
 };
@@ -117,6 +120,9 @@ public:
     DetentSlider slider;
     juce::String text, loText, hiText, baseText;
     int cvIndex;                                     // destination CV associee (ou -1)
+    juce::RangedAudioParameter* prm = nullptr;       // v10 : valeur ecrite sous le potard (nouvelle interface)
+    std::function<juce::String (double)> valueText;  // v10 : texte de valeur sur mesure (Hz, secondes, CC...)
+    juce::String valueString() const;
     bool cvActive = false;
 private:
     void timerCallback() override;
@@ -304,7 +310,8 @@ private:
     std::vector<JackSlot> jackSlots;
     int jackCols = 0;
     RackView* rackView;
-    enum Region { None, Handle, Power, Collapse, Remove } pressed = None;
+    enum Region { None, Handle, Power, Collapse, Remove, Up, Down } pressed = None;
+    bool arrows() const { return modern::on && rackView != nullptr && ! fixed; }      // v10 : fleches haut / bas dans le bandeau (nouvelle interface)
     Region regionAt (juce::Point<int>) const;
     int grabOffset = 0;
 };
@@ -322,6 +329,7 @@ public:
     void dragStart (ModuleUnit*, int grabOffsetY);
     void dragMove (ModuleUnit*, int pointerY, int grabOffsetY);
     void dragEnd (ModuleUnit*);
+    void moveBy (ModuleUnit*, int dir);                         // v10 : fleches haut / bas
 private:
     void timerCallback() override;                              // defilement automatique pendant un deplacement de module
     ZephyrEditor& owner;
@@ -421,6 +429,10 @@ private:
     std::vector<std::unique_ptr<juce::TextButton>> tiles;       // une par module audio
     std::vector<int> tilePos;                                   // rang d'affichage de chaque tuile : les modules du rack d'abord, dans l'ordre du rack
     void layoutTiles();
+    juce::TextButton foldTile;
+    bool foldVisible() const;
+    void removeFold();
+    uint32_t rackHash() const;
     PatchBay patchBay;
     PatchPanel patchPanel { *this };
     std::unique_ptr<ZephyrDialog> dialog;
@@ -459,6 +471,10 @@ private:
     void saveScopePref() const;
 public:
     std::function<void()> onThemeChanged;                        // pour que la fenetre parente repeigne ses propres fonds
+    std::unique_ptr<juce::Component> settingsWin;                // v10 : fenetre SETTINGS (nouvelle interface)
+    std::function<void()> onStyleChanged;                        // v10 : ancienne / nouvelle interface (la fenetre parente change l'onglet MATRIX)
+    void applyStyle();
+    bool shownModern = false;
 private:
     static juce::Rectangle<float> lampWindow() { return { 470.f, 8.f, 220.f, 64.f }; }   // v8 : 64 px de haut, la lunette s'arrete 5 px au-dessus du filet
 

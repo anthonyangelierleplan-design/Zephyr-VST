@@ -603,7 +603,7 @@ juce::File scopeFile() { return juce::File::getSpecialLocation (juce::File::user
 void saveThemePref (int i) { const auto f = themeFile(); f.getParentDirectory().createDirectory(); f.replaceWithText (juce::String (i)); }
 
 const int kTileNodes[] = { zephyr::NSat, zephyr::NColor, zephyr::NFilter, zephyr::NComp, zephyr::NPhaser, zephyr::NEnsemble, zephyr::NStut, zephyr::NDelay, zephyr::NVerb, zephyr::NTape, zephyr::NWide };   // meme ordre que le rack et le spectre
-constexpr int kTileShift = 25;                       // 11e tuile (CASSETTE, v4) : la section MASTER descend d'une rangee
+constexpr int kTileShift = ZEPHYR_SYNTH ? 50 : 25;   // 11e tuile (CASSETTE, v4), 12e (WAVEFOLDER, v10, synthe) : la section MASTER descend d'une rangee chaque fois
 const char* nodeName (int n)
 {
     static const char* names[kNumNodes] { "INPUT", "STEREO WIDE", "SATURATION", "EQ", "FILTER", "PHASER", "COMP", "ENSEMBLE", "DELAY", "REVERB", "STUTTER", "TAPE", "OUTPUT" };
@@ -700,6 +700,12 @@ void ZephyrLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& b, 
     g.drawText (b.getButtonText(), b.getLocalBounds().translated (0, down ? 1 : 0), juce::Justification::centred, false);
 }
 
+void ZephyrLookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
+{
+    juce::LookAndFeel_V4::positionComboBoxText (box, label);
+    if (box.getProperties().contains ("dot")) label.setBounds (label.getBounds().withTrimmedLeft (16));   // v10 : pastille de couleur de la source (matrice)
+}
+
 void ZephyrLookAndFeel::drawComboBox (juce::Graphics& g, int w, int h, bool, int, int, int, int, juce::ComboBox& box)
 {
     const auto& th = look::T();
@@ -758,6 +764,8 @@ KnobUnit::KnobUnit (juce::AudioProcessorValueTreeState& apvts, const juce::Strin
     if (slider.getMinimum() < 0.0 && slider.getMaximum() > 0.0) slider.detent = 0.0;           // cran au zero des reglages +/-
     if (slider.getMinimum() == 0.0 && slider.getMaximum() == 1.0)
         slider.textFromValueFunction = [] (double v) { return juce::String (v * 10.0, 1); };
+    prm = apvts.getParameter (id);
+    slider.onValueChange = [this] { if (modern::zone (this)) repaint(); };
     addAndMakeVisible (slider);
 #if ZEPHYR_SYNTH
     paramId = id;
@@ -794,6 +802,7 @@ void KnobUnit::mouseDown (const juce::MouseEvent& e)
 {
 #if ZEPHYR_SYNTH
     if (! e.mods.isPopupMenu() || proc == nullptr || (mapIdx < 0 && modDst <= 0)) return;
+    const int macroK = (paramId.length() == 4 && paramId.startsWith ("s_m")) ? paramId.getLastCharacters (1).getIntValue() - 1 : -1;
     const int cc = mapIdx >= 0 ? proc->ccAt (mapIdx) : -1, dflt = mapIdx >= 0 ? proc->defaultCcOf (paramId) : -1, mode = proc->takeoverMode.load();
     const bool learning = mapIdx >= 0 && proc->learningAt (mapIdx);
     juce::PopupMenu m;
@@ -836,9 +845,19 @@ void KnobUnit::mouseDown (const juce::MouseEvent& e)
     m.addItem (12, juce::String::fromUTF8 ("PICKUP : attend que le potard croise la valeur"), true, mode == 1);
     m.addItem (13, juce::String::fromUTF8 ("DIRECT : saute \xc3\xa0 la position du potard"), true, mode == 2);
     }
+    if (macroK >= 0 && macroK < 8) { m.addSeparator(); m.addItem (50, juce::String::fromUTF8 ("Renommer la macro...")); }
     auto* pr = proc; const auto id = paramId; const int dst = modDst;
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [pr, id, learning, dst] (int r)
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [pr, id, learning, dst, macroK] (int r)
     {
+        if (r == 50 && macroK >= 0)
+        {
+            auto* w = new juce::AlertWindow ("MACRO " + juce::String (macroK + 1), juce::String::fromUTF8 ("Nom de la macro (vide = nom automatique) :"), juce::MessageBoxIconType::NoIcon);
+            w->addTextEditor ("n", pr->macroNames[macroK]);
+            w->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
+            w->addButton ("ANNULER", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+            w->enterModalState (true, juce::ModalCallbackFunction::create ([w, pr, macroK] (int ok) { if (ok == 1) pr->macroNames[macroK] = w->getTextEditorContents ("n").trim().toUpperCase().substring (0, 14); }), true);
+            return;
+        }
         if (r >= 100 && r < 200) pr->assignKnobMod (dst, r - 100);
         else if (r >= 200 && r < 300) pr->clearKnobMod (r - 200);
         else if (r >= 300 && r < 400) pr->setKnobModDir ((r - 300) / 3, (r - 300) % 3);
@@ -852,9 +871,21 @@ void KnobUnit::mouseDown (const juce::MouseEvent& e)
 #endif
 }
 
+juce::String KnobUnit::valueString() const
+{
+    if (valueText) return valueText (slider.getValue());
+    if (! choices.isEmpty()) return choices[juce::jlimit (0, choices.size() - 1, juce::roundToInt (slider.getValue()))];
+    if (prm == nullptr) return {};
+    const auto rg = prm->getNormalisableRange();
+    const double v = slider.getValue();
+    if (rg.start == 0.f && rg.end == 1.f) return juce::String (juce::roundToInt (v * 100.0)) + " %";
+    if (rg.start == -1.f && rg.end == 1.f) return (v > 0.0005 ? "+" : "") + juce::String (juce::roundToInt (v * 100.0)) + " %";
+    return juce::String (v, std::abs (v) >= 100.0 ? 0 : 1) + (prm->getLabel().isNotEmpty() ? " " + prm->getLabel() : juce::String());
+}
+
 void KnobUnit::resized()
 {
-    auto b = getLocalBounds().withTrimmedBottom (16);
+    auto b = getLocalBounds().withTrimmedBottom (modern::zone (this) ? 28 : 16);   // v10 : une ligne de plus pour la valeur
     if (! choices.isEmpty() && choices.size() <= 8)                                 // potard cranté : place pour les libellés autour (les plus longs sur les cotes ne doivent pas sortir du cadre)
     {
         const juce::Font f (juce::FontOptions (8.8f, juce::Font::bold));
@@ -1002,7 +1033,7 @@ void KnobUnit::paint (juce::Graphics& g)
             g.fillEllipse (c.x + rad * std::sin (a) - dot * 0.5f, c.y - rad * std::cos (a) - dot * 0.5f, dot, dot);
         }
     }
-    if (! numbered && choices.isEmpty() && ! (loText == "0" && hiText == "10"))
+    if (! numbered && choices.isEmpty() && ! (loText == "0" && hiText == "10") && ! modern::zone (this))
     {
         g.setFont (font (9.5f));
         g.setColour (look::print.withAlpha (0.8f * alpha));
@@ -1015,9 +1046,16 @@ void KnobUnit::paint (juce::Graphics& g)
         g.setColour (look::cvRing.withAlpha (0.95f * alpha));
         g.fillEllipse (c.x + rad * std::sin (a) - 2.f, c.y - rad * std::cos (a) - 2.f, 4.f, 4.f);
     }
+    const bool showVal = modern::zone (this);
     g.setFont (font (getWidth() < 80 ? 11.f : 12.f));
     g.setColour (look::print.withAlpha (0.95f * alpha));
-    g.drawText (text, -4, getHeight() - 15, getWidth() + 8, 14, juce::Justification::centred, false);
+    g.drawText (text, -4, getHeight() - (showVal ? 28 : 15), getWidth() + 8, 14, juce::Justification::centred, false);
+    if (showVal)                                                                   // v10 : la valeur, discrete, sous le nom
+    {
+        g.setFont (font (10.f));
+        g.setColour (look::print.withAlpha (0.72f * alpha));
+        g.drawText (valueString(), -4, getHeight() - 14, getWidth() + 8, 13, juce::Justification::centred, false);
+    }
 #if ZEPHYR_SYNTH
     if (shownLearn || (look::showMidi && shownCc >= 0))                                              // assignation MIDI : petite etiquette orange dans le coin
     {
@@ -1492,6 +1530,12 @@ ModuleUnit::Region ModuleUnit::regionAt (juce::Point<int> p) const
 {
     if (p.y > 24) return None;
     if (fixed) return None;
+    if (arrows())
+    {
+        const int xa = getWidth() - (isActive ? 110 : 80) - 34;               // Zephyr : bouton ON a w-83
+        if (std::abs (p.x - xa) < 11) return Up;
+        if (std::abs (p.x - (xa + 22)) < 11) return Down;
+    }
     if (p.x > getWidth() - 40 && p.x < getWidth() - 14) return Remove;
     if (p.x > getWidth() - 68 && p.x <= getWidth() - 40) return Collapse;
     if (p.x > getWidth() - 98 && p.x <= getWidth() - 68 && isActive) return Power;
@@ -1599,7 +1643,7 @@ void ModuleUnit::paint (juce::Graphics& g)
     const auto& th = look::T();
     const bool fxModT = ! fixed && node > zephyr::NIn && node < zephyr::NOut;
     const int tx = fixed ? 20 : (fxModT ? 46 : 40);
-    const int rightRes = fixed ? 20 : (isActive ? 110 : 80);
+    const int rightRes = (fixed ? 20 : (isActive ? 110 : 80)) + (arrows() ? 56 : 0);   // v10 : place pour les fleches haut / bas
     const bool fxMod = ! fixed && node > zephyr::NIn && node < zephyr::NOut;
     const juce::Colour mc = fxMod ? moduleColour (node) : juce::Colour (th.accent);
     const bool lit = ! fxMod || ! isActive || isActive();
@@ -1626,6 +1670,12 @@ void ModuleUnit::paint (juce::Graphics& g)
     {
         g.setColour (look::print.withAlpha (0.18f));
         g.fillRect (tx - 8, 24, getWidth() - (tx - 8) - rightRes, 1);
+    }
+    if (arrows())                                                                        // v10 : changer l'ordre sans glisser
+    {
+        const float xa = (float) (getWidth() - (isActive ? 110 : 80) - 34);
+        modern::drawChevron (g, { xa, 13.f }, true, look::print.withAlpha (0.8f));
+        modern::drawChevron (g, { xa + 22.f, 13.f }, false, look::print.withAlpha (0.8f));
     }
     if (! fixed && isActive)                                                             // bouton d'activation (bypass) : LED bleue allumee = module actif
     {
@@ -1717,7 +1767,21 @@ void ModuleUnit::mouseUp (const juce::MouseEvent& e)
     }
     else if (pressed == Power && region == Power && onToggleActive) { onToggleActive(); repaint(); }
     else if (pressed == Remove && region == Remove && onRemove) onRemove();
+    else if ((pressed == Up || pressed == Down) && region == pressed && rackView != nullptr) rackView->moveBy (this, pressed == Up ? -1 : 1);
     pressed = None;
+}
+
+void RackView::moveBy (ModuleUnit* u, int dir)
+{
+    auto it = std::find (order.begin(), order.end(), u);
+    if (it == order.end() || u->node == kFoldNode) return;
+    const int i = (int) (it - order.begin()), j = i + dir;
+    if (j < 0 || j >= (int) order.size() || order[(size_t) j]->node == kFoldNode) return;
+    std::swap (order[(size_t) i], order[(size_t) j]);
+    layoutUnits (order);
+    std::vector<int> nodes;
+    for (auto* o : order) nodes.push_back (o->node);
+    owner.rackChangedByUser (nodes);
 }
 
 // ================================================================ rack
@@ -1766,6 +1830,38 @@ void ZephyrEditor::layoutTiles()
         for (size_t i = 0; i < tiles.size(); ++i) if (kTileNodes[i] == n) tilePos[i] = pos++;
     for (size_t i = 0; i < tiles.size(); ++i) if (! proc.engine.inRack (kTileNodes[i])) tilePos[i] = pos++;   // puis les autres, dans l'ordre d'origine
     for (size_t i = 0; i < tiles.size(); ++i) tiles[i]->setBounds (12, 34 + tilePos[i] * 25, 126, 22);
+#if ZEPHYR_SYNTH
+    foldTile.setBounds (12, 34 + (int) tiles.size() * 25, 126, 22);
+    foldTile.setToggleState (foldVisible(), juce::dontSendNotification);
+#endif
+}
+
+bool ZephyrEditor::foldVisible() const
+{   // v10 : le module WAVEFOLDER s'affiche s'il a ete ajoute, s'il plie deja, ou si une modulation le pilote
+#if ZEPHYR_SYNTH
+    auto raw = [this] (const juce::String& id) { auto* p = proc.apvts.getRawParameterValue (id); return p != nullptr ? p->load() : 0.f; };
+    if (raw ("s_foldShow") > 0.5f || raw ("s_fold") > 0.0005f) return true;
+    for (int s = 1; s <= zephyr::kSlots; ++s)
+    {
+        const int d = juce::roundToInt (raw ("s_slot" + juce::String (s) + "Dst"));
+        if ((d == zephyr::MdFold || d == zephyr::MdFoldSym) && juce::roundToInt (raw ("s_slot" + juce::String (s) + "Src")) > 0) return true;
+    }
+#endif
+    return false;
+}
+
+void ZephyrEditor::removeFold()
+{
+    for (auto* id : { "s_fold", "s_foldSym", "s_foldShow", "s_foldByp" })
+        if (auto* q = proc.apvts.getParameter (id)) q->setValueNotifyingHost (q->getDefaultValue());
+    refreshRack();
+}
+
+uint32_t ZephyrEditor::rackHash() const
+{
+    uint32_t h = 0;
+    for (auto& s : proc.engine.rackSlot) h = h * 31u + (uint32_t) (s.load() + 2);
+    return h * 31u + (foldVisible() ? 7u : 3u);
 }
 
 void RackView::dragStart (ModuleUnit* u, int grab) { temp = order; dragU = u; dragGrab = grab; startTimerHz (60); }
@@ -1916,6 +2012,7 @@ namespace
 {
 struct SettingsPanel : public juce::Component
 {
+    static std::atomic<int>& uiStyle() { static std::atomic<int> v { 0 }; return v; }     // v10 : interface (preference de l'ordinateur, pas du projet)
     explicit SettingsPanel (ZephyrAudioProcessor& p) : proc (p)
     {
         struct Row { const char* title; const char* hint; juce::StringArray items; std::atomic<int>* v; };
@@ -1941,7 +2038,10 @@ struct SettingsPanel : public juce::Component
             { "MPE BEND RANGE", "Must match the keyboard (MPE default: 48 semitones).",
               { "+/- 2 semitones", "+/- 12 semitones", "+/- 24 semitones", "+/- 48 semitones  (MPE default)" }, &p.mpeBend },
             { "MIDI TAKEOVER", "When a hardware knob does not match the plugin knob.",
-              { "Scale  (converges smoothly)", "Pickup  (waits to cross)", "Direct  (jumps)" }, &p.takeoverMode } };
+              { "Scale  (converges smoothly)", "Pickup  (waits to cross)", "Direct  (jumps)" }, &p.takeoverMode },
+            { "INTERFACE  (TRIAL)", "New : full MATRIX tab, up / down arrows on the rack modules, values under the knobs. Classic : as before. Sound and projects are not affected.",
+              { "Classic", "New  (MATRIX tab, arrows, values)" }, &uiStyle() } };
+        uiStyle().store (modern::on ? 1 : 0);
         for (const auto& r : rows)
         {
             auto lb = std::make_unique<juce::Label>(); lb->setText (r.title, juce::dontSendNotification);
@@ -1952,7 +2052,7 @@ struct SettingsPanel : public juce::Component
             cb->setSelectedId (r.v->load() + 1, juce::dontSendNotification);
             auto* a = r.v; auto* c = cb.get();
             vals.push_back (a);
-            cb->onChange = [this, a, c] { a->store (c->getSelectedId() - 1); if (a == &proc.controller) { proc.applyControllerProfile (a->load()); refreshCombos(); } proc.settingChanged(); };
+            cb->onChange = [this, a, c] { a->store (c->getSelectedId() - 1); if (a == &uiStyle()) { modern::on = a->load() == 1; modern::savePref (a->load()); return; } if (a == &proc.controller) { proc.applyControllerProfile (a->load()); refreshCombos(); } proc.settingChanged(); };
             addAndMakeVisible (*lb); addAndMakeVisible (*hn); addAndMakeVisible (*cb);
             labels.push_back (std::move (lb)); hints.push_back (std::move (hn)); combos.push_back (std::move (cb));
         }
@@ -1968,9 +2068,29 @@ struct SettingsPanel : public juce::Component
         setSize (420, 24 + (int) combos.size() * 58 + 78);
     }
     void refreshCombos() { for (size_t k = 0; k < combos.size(); ++k) combos[k]->setSelectedId (vals[k]->load() + 1, juce::dontSendNotification); }
-    void paint (juce::Graphics& g) override { g.fillAll (juce::Colour (look::T().screenBg)); }
+    bool wide() const { return getWidth() >= 760; }
+    void paint (juce::Graphics& g) override
+    {
+        if (! wide()) { g.fillAll (juce::Colour (look::T().screenBg)); return; }
+        g.setColour (juce::Colour (look::T().led)); g.setFont (juce::Font (juce::FontOptions (12.f, juce::Font::bold)));
+        const int cw = (getWidth() - 30) / 2;
+        g.drawText ("SOUND  &  INTERFACE", 0, 4, cw, 16, juce::Justification::centredLeft, false);
+        g.drawText ("KEYBOARD  &  MIDI", cw + 30, 4, cw, 16, juce::Justification::centredLeft, false);
+        g.setColour (juce::Colours::white.withAlpha (0.12f)); g.fillRect (cw + 14, 4, 1, getHeight() - 8);
+    }
     void resized() override
     {
+        if (wide())                                                            // v10 : fenetre en deux colonnes
+        {
+            const int cw = (getWidth() - 30) / 2;
+            static const int left[] { 1, 5, 6, 7, 11 }, right[] { 0, 2, 3, 4, 8, 9, 10 };
+            auto place = [&] (int k, int x, int y) { labels[(size_t) k]->setBounds (x, y, 150, 16); combos[(size_t) k]->setBounds (x + 158, y - 2, cw - 158, 24); hints[(size_t) k]->setBounds (x, y + 22, cw, 28); hints[(size_t) k]->setJustificationType (juce::Justification::topLeft); };
+            int y = 30; for (int k : left) if (k < (int) combos.size()) { place (k, 0, y); y += 64; }
+            midiTitle.setBounds (0, y, 200, 16); midiHint.setBounds (0, y + 18, cw, 28);
+            clearBtn.setBounds (0, y + 50, (cw - 8) / 2, 24); hydraBtn.setBounds ((cw - 8) / 2 + 8, y + 50, cw - (cw - 8) / 2 - 8, 24);
+            y = 30; for (int k : right) if (k < (int) combos.size()) { place (k, cw + 30, y); y += 64; }
+            return;
+        }
         int y = 12;
         for (size_t k = 0; k < combos.size(); ++k)
         {
@@ -1985,6 +2105,44 @@ struct SettingsPanel : public juce::Component
     std::vector<std::unique_ptr<juce::ComboBox>> combos; std::vector<std::atomic<int>*> vals;
     juce::Label midiTitle, midiHint; juce::TextButton clearBtn, hydraBtn;
 };
+
+// v10 (nouvelle interface) : SETTINGS devient une vraie fenetre, au milieu du plugin : plaque, titre, deux colonnes, bouton de fermeture
+struct SettingsWindow : public juce::Component
+{
+    SettingsWindow (ZephyrAudioProcessor& p, std::function<void()> close) : panel (p), onClose (std::move (close))
+    {
+        setWantsKeyboardFocus (true);
+        addAndMakeVisible (panel);
+        closeBtn.setButtonText ("CLOSE");
+        closeBtn.onClick = [this] { if (onClose) onClose(); };
+        addAndMakeVisible (closeBtn);
+    }
+    juce::Rectangle<int> box() const { return getLocalBounds().withSizeKeepingCentre (920, 540); }
+    void resized() override
+    {
+        const auto b = box();
+        panel.setBounds (b.reduced (22, 0).withTrimmedTop (52).withTrimmedBottom (14));
+        closeBtn.setBounds (b.getRight() - 112, b.getY() + 12, 92, 26);
+    }
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (juce::Colours::black.withAlpha (0.62f));
+        const auto b = box().toFloat();
+        g.setColour (juce::Colours::black.withAlpha (0.6f)); g.fillRoundedRectangle (b.translated (0.f, 5.f).expanded (3.f), 12.f);
+        g.setColour (juce::Colour (look::T().screenBg)); g.fillRoundedRectangle (b, 10.f);               // Zephyr : l'ecran sombre de ses menus, filet bleu ciel
+        g.setColour (juce::Colour (look::T().led).withAlpha (0.8f)); g.drawRoundedRectangle (b.reduced (0.5f), 10.f, 1.5f);
+        g.setColour (juce::Colour (look::T().screenText)); g.setFont (font (16.f));
+        g.drawText ("SETTINGS", (int) b.getX() + 24, (int) b.getY() + 12, 300, 26, juce::Justification::centredLeft, false);
+        g.setColour (juce::Colours::white.withAlpha (0.55f)); g.setFont (font (10.f, false));
+        g.drawText ("saved on this computer  -  the sound of your presets is not changed", (int) b.getX() + 130, (int) b.getY() + 12, 420, 26, juce::Justification::centredLeft, false);
+        g.setColour (juce::Colour (look::T().led).withAlpha (0.6f)); g.fillRect (b.getX() + 22.f, b.getY() + 44.f, b.getWidth() - 44.f, 1.f);
+    }
+    void mouseDown (const juce::MouseEvent& e) override { if (! box().contains (e.getPosition()) && onClose) onClose(); }      // clic a cote : on ferme
+    bool keyPressed (const juce::KeyPress& k) override { if (k == juce::KeyPress::escapeKey && onClose) { onClose(); return true; } return false; }
+    SettingsPanel panel;
+    juce::TextButton closeBtn;
+    std::function<void()> onClose;
+};
 }
 #endif
 
@@ -1994,6 +2152,12 @@ ZephyrEditor::ZephyrEditor (ZephyrAudioProcessor& p, juce::String title, juce::S
     setLookAndFeel (&laf);
     look::applyTheme (loadThemePref());
     ZephyrLookAndFeel::refreshAll();
+#if ZEPHYR_SYNTH
+    modern::on = modern::loadPref() == 1;
+#endif
+    shownModern = modern::on;
+    rackView.getProperties().set ("modernZone", true);
+    side.getProperties().set ("modernZone", true);
 
     {
         const auto f = scopeFile();
@@ -2049,6 +2213,16 @@ ZephyrEditor::ZephyrEditor (ZephyrAudioProcessor& p, juce::String title, juce::S
     settingsBtn.setButtonText ("SETTINGS");
     settingsBtn.onClick = [this]
     {
+        if (modern::on && dialogHost != nullptr)                                   // v10 : vraie fenetre au milieu du plugin
+        {
+            juce::Component::SafePointer<ZephyrEditor> sp (this);
+            auto w = std::make_unique<SettingsWindow> (proc, [sp] { juce::MessageManager::callAsync ([sp] { if (sp != nullptr) sp->settingsWin.reset(); }); });
+            w->setBounds (dialogHost->getLocalBounds());
+            dialogHost->addAndMakeVisible (*w);
+            w->grabKeyboardFocus();
+            settingsWin = std::move (w);
+            return;
+        }
         juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> (proc), settingsBtn.getScreenBounds(), getTopLevelComponent());
     };
 #endif
@@ -2057,6 +2231,9 @@ ZephyrEditor::ZephyrEditor (ZephyrAudioProcessor& p, juce::String title, juce::S
     setSize (kDesignW, kFxH);
     refreshRack();
     startTimerHz (30);
+#if ZEPHYR_SYNTH
+    if (std::getenv ("FOUDRE_SETTINGS") != nullptr) juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<ZephyrEditor> (this)] { if (sp != nullptr && sp->settingsBtn.onClick) sp->settingsBtn.onClick(); });   // banc d'essai (capture de SETTINGS) ; jamais defini dans un DAW
+#endif
 }
 
 ZephyrEditor::~ZephyrEditor() { stopTimer(); setLookAndFeel (nullptr); }
@@ -2258,6 +2435,17 @@ void ZephyrEditor::buildUnits()
         };
     }
 
+#if ZEPHYR_SYNTH
+    {   // v10 : WAVEFOLDER (sorti de la page SYNTH) : il plie toujours chaque note avant le filtre ; il s'affiche en tete du rack quand il sert
+        auto* u = newUnit (kFoldNode, "WAVEFOLDER  -  PER VOICE, BEFORE FILTER", kModH, false);
+        auto* a = mk (*u, "s_fold", "FOLD"); auto* b = mk (*u, "s_foldSym", "SYMMETRY", "-", "+");
+        u->layoutFn = [=] (juce::Rectangle<int> r) { place (r, { a, b }, 0, kCell); };
+        u->level = {};
+        u->isActive = [this] { return proc.apvts.getRawParameterValue ("s_foldByp")->load() < 0.5f; };
+        u->onToggleActive = [this] { if (auto* q = proc.apvts.getParameter ("s_foldByp")) q->setValueNotifyingHost (q->getValue() > 0.5f ? 0.f : 1.f); };
+        u->onRemove = [this] { removeFold(); };
+    }
+#endif
     {   // TAPE (v6) : magnetophone cale sur un Philips D6410 (Foudre-Core). Les projets d'avant gardent l'ancien CASSETTE dans le meme emplacement.
         auto* u = newUnit (NTape, "TAPE", kModH, false);
         auto* a = mk (*u, "tapeWow", "WOW"); auto* b = mk (*u, "tapeFlutter", "FLUTTER"); auto* c = mk (*u, "tapeSat", "SATURATE");
@@ -2358,6 +2546,11 @@ void ZephyrEditor::buildUnits()
         side.addAndMakeVisible (*b);
         tiles.push_back (std::move (b));
     }
+#if ZEPHYR_SYNTH
+    foldTile.setButtonText ("WAVEFOLDER");
+    foldTile.onClick = [this] { if (foldVisible()) removeFold(); else if (auto* q = proc.apvts.getParameter ("s_foldShow")) { q->setValueNotifyingHost (1.f); refreshRack(); } };
+    side.addAndMakeVisible (foldTile);
+#endif
     side.subtitles.push_back ({ "MASTER", 300 + kTileShift });
     side.subtitles.push_back ({ "RESET", 556 + kTileShift });
     for (int n = 0; n < kNumNodes; ++n)                                                   // toutes les prises vivent dans le panneau patchbay
@@ -2384,8 +2577,10 @@ void ZephyrEditor::buildUnits()
 }
 
 // ---------------------------------------------------------------- rack <-> moteur
-void ZephyrEditor::rackChangedByUser (const std::vector<int>& newOrder)
+void ZephyrEditor::rackChangedByUser (const std::vector<int>& order)
 {
+    std::vector<int> newOrder;                                                   // le WAVEFOLDER n'est pas un module audio du rack (il agit dans chaque voix)
+    for (int n : order) if (n != kFoldNode) newOrder.push_back (n);
     proc.engine.setRack (newOrder);
     layoutTiles();
     patchBay.repaint();
@@ -2394,6 +2589,7 @@ void ZephyrEditor::rackChangedByUser (const std::vector<int>& newOrder)
 void ZephyrEditor::refreshRack()
 {
     std::vector<ModuleUnit*> list;
+    if (foldVisible()) if (auto it = rackUnits.find (kFoldNode); it != rackUnits.end()) list.push_back (it->second.get());
     for (int n : proc.engine.getRack())
     {
         auto it = rackUnits.find (n);
@@ -2404,8 +2600,7 @@ void ZephyrEditor::refreshRack()
     for (size_t i = 0; i < tiles.size(); ++i) tiles[i]->setToggleState (proc.engine.inRack (kTileNodes[i]), juce::dontSendNotification);
     layoutTiles();
     patchBay.repaint();
-    lastRackHash = 0;
-    for (auto& s : proc.engine.rackSlot) lastRackHash = lastRackHash * 31u + (uint32_t) (s.load() + 2);
+    lastRackHash = rackHash();
 }
 
 void ZephyrEditor::afterPreset()
@@ -2537,8 +2732,20 @@ void ZephyrEditor::confirm (const juce::String& title, const juce::String& messa
     showDialog (title, message, false, {}, "OK", [action] (bool ok, const juce::String&) { if (ok) action(); });
 }
 
+void ZephyrEditor::applyStyle()
+{   // v10 : bascule ancienne / nouvelle interface : on remet tout en page
+    shownModern = modern::on;
+    for (auto& kv : rackUnits) { kv.second->resized(); kv.second->repaint(); }
+    for (auto& k : knobs) { k->resized(); k->repaint(); }
+    rackView.relayout();
+    resized();
+    repaint();
+    if (onStyleChanged) onStyleChanged();
+}
+
 void ZephyrEditor::timerCallback()
 {
+    if (modern::on != shownModern) applyStyle();
     if (tapeUnit != nullptr)                                                    // TAPE / ancien CASSETTE : titre et facade suivent le moteur du projet
     {
         const bool neuf = juce::roundToInt (proc.apvts.getRawParameterValue ("tapeModel")->load()) == 1;
@@ -2570,9 +2777,7 @@ void ZephyrEditor::timerCallback()
         if (k->cvIndex >= 0) k->setCvActive (proc.engine.cvIn[k->cvIndex].load() != 0);
 
     if (const uint32_t bm = proc.engine.bypassMask.load(); bm != lastBypass) { lastBypass = bm; for (auto& kv : rackUnits) kv.second->repaint(); }
-    uint32_t rh = 0;
-    for (auto& s : proc.engine.rackSlot) rh = rh * 31u + (uint32_t) (s.load() + 2);
-    if (rh != lastRackHash) refreshRack();
+    if (rackHash() != lastRackHash) refreshRack();
 
     for (auto& l : syncLinks)                                                     // le potard RATE / TIME est inutile quand la synchro est active
     {

@@ -1,4 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
+# Runtime C++ integre aux plugins (/MT) : ils marchent sur un PC sans « Visual C++ Redistributable » (a installer a part sinon)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 project(Zephyr VERSION 2.0.0)
 
 set(CMAKE_CXX_STANDARD 17)

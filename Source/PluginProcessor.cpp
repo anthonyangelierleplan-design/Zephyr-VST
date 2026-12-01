@@ -101,7 +101,7 @@ const PDef kDefs[] = {
     { "tapeCrunch","Cassette Crunch",  0,   1,  0,    kFloat,  nullptr },
     { "tapeMix",   "Cassette Mix",     0,   1,  1,    kFloat,  nullptr },
     { "tapeModel", "Tape Model",       0,   1,  1,    kChoice, "Cassette (old)|Tape" },   // v6 : 0 = ancien moteur CASSETTE (anciens projets), 1 = TAPE
-    { "tpDrive",   "Tape Drive",       0,   1,  0,    kFloat,  nullptr },          // module TAPE (v6) : 50 % = Philips D6410, passe propre
+    { "tpDrive",   "Tape Drive",       0,   1,  0,    kFloat,  nullptr },          // module TAPE (v6) : 50 % = reference deck D6410, passe propre
     { "tpAlc",     "Tape ALC",         0,   1,  0,    kFloat,  nullptr },
     { "tpColor",   "Tape Color",       0,   1,  0,    kFloat,  nullptr },
     { "tpWow",     "Tape Wow",         0,   1,  0,    kFloat,  nullptr },
@@ -167,7 +167,7 @@ const std::vector<SynDef>& synDefs()
         C ("s_arpOn", "Arp", "Off|On|Latch", 0);
         C ("s_arpMode", "Arp Direction", "Up|Down|Up-Down|Played|Random|Converge|Chord", 0);   // Chord (v4) : ajoute a la fin
         C ("s_arpOct", "Arp Range", "1 Oct|2 Oct|3 Oct|4 Oct", 0);
-        C ("s_ftype", "Filter Type", "MS-10 (circuit)|Ladder CEM3320 (circuit)|SEM (circuit)|Prophet SSM2040 (circuit)", 2);  F ("s_semMorph", "SEM Morph", 0, 1, 0);
+        C ("s_ftype", "Filter Type", "Razor (circuit)|Ladder CEM3320 (circuit)|State Var (circuit)|Cascade SSM2040 (circuit)", 2);  F ("s_semMorph", "SV Morph", 0, 1, 0);
         C ("s_assign", "Key Assign", "Poly|Mono|Unison|Share|Chord", 0);  B ("s_hold", "Hold", false);
         F ("s_uniDetune", "Unison Detune", 0, 1, 0.3f);  B ("s_chordLearn", "Chord Learn", false);
         for (int i = 5; i <= kMacros; ++i) F ("s_m" + juce::String (i), "Macro " + juce::String (i), 0, 1, 0);
@@ -680,15 +680,15 @@ const Factory kFactory[] = {
 #if ZEPHYR_SYNTH
     { "Aurora Borealis", "Pad", pAurora }, { "Glass Cathedral", "Pad", pGlassCathedral }, { "Silver Lining", "Pad", pSilverLining }, { "Velvet Horizon", "Pad", pVelvetHorizon },
     { "Morning Dew", "Pad", pMorningDew }, { "Lumiere", "Pad", pLumiere }, { "Polaris Chords", "Pad", pPolaris },
-    { "Solina Dreams", "Strings", sSolina }, { "Velvet Orchestra", "Strings", sVelvetOrch }, { "Cello Light", "Strings", sCelloLight }, { "Ensemble Royal", "Strings", sEnsembleRoyal }, { "Silk Strings", "Strings", sSilk },
-    { "Tine Piano", "Organ", kTinePiano }, { "Wurli Gold", "Organ", kWurliGold }, { "Electric Grand", "Keys / Bells", kElectricGrand },
+    { "String Dreams", "Strings", sSolina }, { "Velvet Orchestra", "Strings", sVelvetOrch }, { "Cello Light", "Strings", sCelloLight }, { "Ensemble Royal", "Strings", sEnsembleRoyal }, { "Silk Strings", "Strings", sSilk },
+    { "Tine Piano", "Organ", kTinePiano }, { "Reed Gold", "Organ", kWurliGold }, { "Electric Grand", "Keys / Bells", kElectricGrand },
     { "Silk Organ", "Keys / Bells", kSilkOrgan }, { "Vibraphone Dream", "Keys / Bells", kVibraphone }, { "Crystal Bell", "Keys / Bells", kCrystalBell }, { "Poly-Mod Bell", "Keys / Bells", kPolyModBell },
     { "Golden Brass", "Brass / Lead", lGoldenBrass }, { "Prophecy Sync", "Brass / Lead", lProphecySync }, { "Silver Flute", "Brass / Lead", lSilverFlute }, { "Lumen Lead", "Brass / Lead", lLumenLead }, { "Velvet Horn", "Brass / Lead", lVelvetHorn },
-    { "Satin Bass", "Bass", bSatin }, { "Moon Ladder", "Bass", bMoon }, { "Deep Prophet", "Bass", bDeepProphet }, { "Round Sub", "Bass", bRoundSub },
-    { "Starlight Arp", "Arp / Seq", aStarlight }, { "Crystal Cascade", "Arp / Seq", aCrystalCascade }, { "Prism Sequence", "Arp / Seq", aPrismSeq }, { "Monopoly Lights", "Arp / Seq", aMonopolyLights },
+    { "Satin Bass", "Bass", bSatin }, { "Moon Ladder", "Bass", bMoon }, { "Deep Cascade", "Bass", bDeepProphet }, { "Round Sub", "Bass", bRoundSub },
+    { "Starlight Arp", "Arp / Seq", aStarlight }, { "Crystal Cascade", "Arp / Seq", aCrystalCascade }, { "Prism Sequence", "Arp / Seq", aPrismSeq }, { "Mono Lights", "Arp / Seq", aMonopolyLights },
     { "Ice Crystals", "Texture", xIceCrystals }, { "Solar Wind", "Texture", xSolarWind }, { "Frozen Time", "Texture", xFrozenTime }, { "Gossamer", "Texture", xGossamer }, { "Halo Choir", "Texture", xHaloChoir },
     // v4 : cassette
-    { "Faded Polaroid", "Pad", cFadedPolaroid }, { "Worn Solina", "Strings", cWornSolina }, { "Filmstrip Keys", "Keys / Bells", cFilmstripKeys }, { "Lullaby Sine", "Brass / Lead", cLullabySine },
+    { "Faded Polaroid", "Pad", cFadedPolaroid }, { "Worn Strings", "Strings", cWornSolina }, { "Filmstrip Keys", "Keys / Bells", cFilmstripKeys }, { "Lullaby Sine", "Brass / Lead", cLullabySine },
     { "VHS Bass", "Bass", cVhsBass }, { "Chord Pulse 82", "Arp / Seq", cChordPulse }, { "Half-Speed Memory", "Arp / Seq", cHalfSpeedMemory }, { "Rainy Projector", "Texture", cRainyProjector }, { "Kodachrome Fade", "Pad", bKodachromeFade }, { "Summer Camp 1979", "Brass / Lead", bSummerCamp }, { "Pine Forest Signal", "Arp / Seq", bPineForest },
     { "Overwound Spool", "Bass", bOverwoundSpool }, { "Film Society", "Arp / Seq", bFilmSociety },
     // v8 : orgues
@@ -1372,6 +1372,12 @@ void ZephyrAudioProcessor::applyState (juce::ValueTree state)
     if (rk.isNotEmpty()) engine.loadRack (rk.toStdString()); else engine.setDefaultRack();
     engine.bypassMask.store ((uint32_t) (int) state.getProperty ("bypass", 0));
     presetName = state.getProperty ("presetName", "Init").toString();
+    {   // v31 / v11 : presets d'usine renommes (noms de marques retires) ; un ancien projet affiche le nouveau nom
+        static const char* kRen[][2] { { "Fat Moog", "Fat Ladder" }, { "Acid MS-10", "Acid Razor" }, { "Screaming MS-10", "Screaming Razor" }, { "Solo SEM", "Solo State" },
+                                       { "Wurly Drive", "Reed Drive" }, { "Deep Prophet", "Deep Cascade" }, { "Monopoly Lights", "Mono Lights" },
+                                       { "Solina Dreams", "String Dreams" }, { "Worn Solina", "Worn Strings" }, { "Wurli Gold", "Reed Gold" } };
+        for (auto& r : kRen) if (presetName == r[0]) presetName = r[1];
+    }
     presetCategory = state.getProperty ("category", "").toString();
     {   // v10 : noms des macros (vides = nom automatique)
         juce::StringArray mn; mn.addTokens (state.getProperty ("macroNames", "").toString(), "|", "");
@@ -1717,7 +1723,7 @@ void ZephyrAudioProcessor::loadFactoryPreset (int i)
 #if ZEPHYR_SYNTH
     {   // v7 : arpeges moins « pluck » : notes plus tenues (sustain, relache, filtre, gate) ; les autres Arp / Seq restent pinces exprès.
         // Le volume est recale plus bas (table arpTenuDb) pour garder le meme niveau ressenti.
-        static const juce::StringArray tenus { "Crystal Cascade", "Prism Sequence", "Monopoly Lights", "Chord Pulse 82", "Pine Forest Signal" };
+        static const juce::StringArray tenus { "Crystal Cascade", "Prism Sequence", "Mono Lights", "Chord Pulse 82", "Pine Forest Signal" };
         if (tenus.contains (kFactory[i].name))
         {
             auto raise = [this] (const char* id, float v) { if (auto* r = apvts.getRawParameterValue (id)) if (r->load() < v) setParamReal (id, v); };
@@ -1727,7 +1733,7 @@ void ZephyrAudioProcessor::loadFactoryPreset (int i)
 #endif
     {   // v2 : recalage de niveau (dB) mesure contre la v1 (filtres circuit) - chord tenu, meme velocite
         static const std::map<juce::String, float> trimDb {
-            { "Glass Cathedral", 1.8f }, { "Polaris Chords", 1.5f }, { "Cello Light", 2.f }, { "Wurli Gold", -1.8f }, { "Electric Grand", 1.2f },
+            { "Glass Cathedral", 1.8f }, { "Polaris Chords", 1.5f }, { "Cello Light", 2.f }, { "Reed Gold", -1.8f }, { "Electric Grand", 1.2f },
             { "Crystal Bell", 2.4f }, { "Poly-Mod Bell", 2.3f }, { "Golden Brass", -3.f }, { "Prophecy Sync", 2.1f }, { "Satin Bass", -3.f },
             { "Moon Ladder", -3.6f }, { "Crystal Cascade", 2.3f }, { "Frozen Time", 2.1f }, { "Halo Choir", 2.f },
             { "Prism Sequence", 3.f }, { "Gossamer", 3.f } };
@@ -1744,13 +1750,13 @@ void ZephyrAudioProcessor::loadFactoryPreset (int i)
     {   // v5 : volume des filtres egalise -> chaque preset d'usine garde son volume d'avant (dB, mesure au banc : accord do-sol-do, velocite 100)
         static const std::map<juce::String, float> flvTrimDb {
             { "Aurora Borealis", 1.9f }, { "Glass Cathedral", -3.1f }, { "Silver Lining", -3.9f }, { "Velvet Horizon", -0.5f }, { "Morning Dew", 1.4f },
-            { "Lumiere", -4.1f }, { "Polaris Chords", -3.5f }, { "Solina Dreams", 1.4f }, { "Velvet Orchestra", -0.3f }, { "Cello Light", -3.5f },
-            { "Ensemble Royal", 1.9f }, { "Silk Strings", 1.9f }, { "Tine Piano", 1.9f }, { "Wurli Gold", -2.4f }, { "Electric Grand", -2.9f },
+            { "Lumiere", -4.1f }, { "Polaris Chords", -3.5f }, { "String Dreams", 1.4f }, { "Velvet Orchestra", -0.3f }, { "Cello Light", -3.5f },
+            { "Ensemble Royal", 1.9f }, { "Silk Strings", 1.9f }, { "Tine Piano", 1.9f }, { "Reed Gold", -2.4f }, { "Electric Grand", -2.9f },
             { "Silk Organ", 1.9f }, { "Vibraphone Dream", 1.9f }, { "Crystal Bell", -3.2f }, { "Poly-Mod Bell", -3.3f }, { "Golden Brass", -3.4f },
             { "Prophecy Sync", -3.9f }, { "Silver Flute", 1.7f }, { "Lumen Lead", -1.3f }, { "Velvet Horn", -0.3f }, { "Moon Ladder", -0.3f },
-            { "Deep Prophet", -2.4f }, { "Round Sub", 1.7f }, { "Starlight Arp", 1.8f }, { "Crystal Cascade", -3.3f }, { "Prism Sequence", -4.1f },
-            { "Monopoly Lights", -1.1f }, { "Ice Crystals", 1.4f }, { "Solar Wind", 1.7f }, { "Frozen Time", -3.7f }, { "Gossamer", 1.9f }, { "Halo Choir", 1.4f },
-            { "Faded Polaroid", 1.6f }, { "Worn Solina", 1.4f }, { "Filmstrip Keys", -2.7f }, { "Lullaby Sine", 1.1f }, { "VHS Bass", -0.4f },
+            { "Deep Cascade", -2.4f }, { "Round Sub", 1.7f }, { "Starlight Arp", 1.8f }, { "Crystal Cascade", -3.3f }, { "Prism Sequence", -4.1f },
+            { "Mono Lights", -1.1f }, { "Ice Crystals", 1.4f }, { "Solar Wind", 1.7f }, { "Frozen Time", -3.7f }, { "Gossamer", 1.9f }, { "Halo Choir", 1.4f },
+            { "Faded Polaroid", 1.6f }, { "Worn Strings", 1.4f }, { "Filmstrip Keys", -2.7f }, { "Lullaby Sine", 1.1f }, { "VHS Bass", -0.4f },
             { "Chord Pulse 82", -3.6f }, { "Half-Speed Memory", -3.2f }, { "Rainy Projector", 1.9f }, { "String Machine", 1.9f }, { "Tape Echo Gold", 1.9f },
             { "Ice Hall", 1.9f }, { "Wide & Bright", 1.8f }, { "Phase Shimmer", 1.9f }, { "Opto Glow", 1.3f }, { "Cassette Memories", 1.8f } };
         if (const auto it = flvTrimDb.find (kFactory[i].name); it != flvTrimDb.end())
@@ -1759,7 +1765,7 @@ void ZephyrAudioProcessor::loadFactoryPreset (int i)
     {   // v7 : presets Arp / Seq recales a -27 LUFS (avant : -35 a -44, ~20 dB sous les nappes). Notes courtes et pincees : leur volume avait ete
         // cale comme celui d'un son tenu. Mesure au banc : accord do-sol-do, velocite 100, 4 s, tempo 120 (les autres categories : -20 a -34, mediane -24)
         static const std::map<juce::String, float> arpTrimDb {
-            { "Starlight Arp", 16.8f }, { "Crystal Cascade", 15.f }, { "Prism Sequence", 17.1f }, { "Monopoly Lights", 12.6f },
+            { "Starlight Arp", 16.8f }, { "Crystal Cascade", 15.f }, { "Prism Sequence", 17.1f }, { "Mono Lights", 12.6f },
             { "Chord Pulse 82", 13.2f }, { "Half-Speed Memory", 15.f }, { "Pine Forest Signal", 17.2f }, { "Film Society", 8.3f } };
         if (const auto it = arpTrimDb.find (kFactory[i].name); it != arpTrimDb.end())
             if (auto* o = apvts.getRawParameterValue ("output")) setParamReal ("output", o->load() + it->second);
@@ -1772,7 +1778,7 @@ void ZephyrAudioProcessor::loadFactoryPreset (int i)
 #endif
 #if ZEPHYR_SYNTH
     {   // v7 : arpeges devenus tenus -> recales a -27 LUFS comme les autres Arp / Seq (meme mesure au banc)
-        static const std::map<juce::String, float> arpTenuDb { { "Crystal Cascade", -10.8f }, { "Prism Sequence", -6.8f }, { "Monopoly Lights", -3.7f }, { "Chord Pulse 82", -7.8f }, { "Pine Forest Signal", -7.8f } };
+        static const std::map<juce::String, float> arpTenuDb { { "Crystal Cascade", -10.8f }, { "Prism Sequence", -6.8f }, { "Mono Lights", -3.7f }, { "Chord Pulse 82", -7.8f }, { "Pine Forest Signal", -7.8f } };
         if (const auto it = arpTenuDb.find (kFactory[i].name); it != arpTenuDb.end())
             if (auto* o = apvts.getRawParameterValue ("output")) setParamReal ("output", o->load() + it->second);
     }

@@ -2052,8 +2052,8 @@ struct SettingsPanel : public juce::Component
               { "Free running  (analog, default)", "Reset on each note" }, &p.vcoPhase },
             { "VCO MODEL", "Analog : slightly curved ramp, AC-coupled outputs (squares sag in the bass), small differences between voices. Clean : mathematically perfect waves.",
               { "Analog  (default)", "Clean digital" }, &p.vcoModel },
-            { "HPF MODEL", "K-2 Rev 2 : gentle 6 dB/oct high-pass of the later MS-20, measured on a Behringer K-2 ; smoother resonance than Rev 1. Classic : the 12 dB/oct high-pass of older projects.",
-              { "Classic 12 dB/oct", "K-2 Rev 2  (default)" }, &p.hpfModel },
+            { "HPF MODEL", "Rev 2 : gentle 6 dB/oct high-pass of its later revision, measured on hardware ; smoother resonance than Rev 1. Classic : the 12 dB/oct high-pass of older projects.",
+              { "Classic 12 dB/oct", "Rev 2  (default)" }, &p.hpfModel },
             { "MPE MODE", "On : each note has its own pressure, slide (CC74) and pitch bend (channel 1 = master). Hydrasynth and Osmose CE : MPE mode.",
               { "Off  (standard MIDI)", "On  (MPE, channels 2-16)" }, &p.mpeOn },
             { "MPE BEND RANGE", "Must match the keyboard (MPE default: 48 semitones).",
@@ -2504,13 +2504,13 @@ void ZephyrEditor::buildUnits()
         auto* up = new juce::TextButton ("-> TAPE"); { std::unique_ptr<juce::Component> o (up); u->addAndMakeVisible (*up); owned.push_back (std::move (o)); }
         up->setTooltip ("Old project : this slot still runs the old CASSETTE. Click to switch to the new TAPE module (the sound changes).");
         up->onClick = [this] { if (auto* q = proc.apvts.getParameter ("tapeModel")) q->setValueNotifyingHost (1.f); };
-        t1->slider.setTooltip ("DRIVE : level sent to the tape. 50 % = Philips D6410 (clean pass), 100 % = saturated pass");
+        t1->slider.setTooltip ("DRIVE : level sent to the tape. 50 % = the reference deck (clean pass), 100 % = saturated pass");
         t2->slider.setTooltip ("ALC : automatic level control of the recorder (fast attack, slow release)");
-        t3->slider.setTooltip ("COLOR : the Philips sound : less bass, a treble bump around 8 kHz, nothing above 12 kHz");
-        t4->slider.setTooltip ("WOW : slow pitch drift. 50 % = Philips, more = seasick tape");
-        t5->slider.setTooltip ("FLUTTER : fast tremble of the capstan. 50 % = Philips");
-        t6->slider.setTooltip ("HISS : tape hiss. 100 % = the real Philips hiss; the first notches stay subtle");
-        t7->slider.setTooltip ("HUM : 50 Hz mains hum. 10 % = Philips");
+        t3->slider.setTooltip ("COLOR : the reference deck's sound : less bass, a treble bump around 8 kHz, nothing above 12 kHz");
+        t4->slider.setTooltip ("WOW : slow pitch drift. 50 % = reference deck, more = seasick tape");
+        t5->slider.setTooltip ("FLUTTER : fast tremble of the capstan. 50 % = reference deck");
+        t6->slider.setTooltip ("HISS : tape hiss. 100 % = the real hiss of the reference deck; the first notches stay subtle");
+        t7->slider.setTooltip ("HUM : 50 Hz mains hum. 10 % = reference deck");
         tapeUnit = u;
         u->layoutFn = [=] (juce::Rectangle<int> r)
         {

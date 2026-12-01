@@ -13,8 +13,8 @@ Dézipper et copier `Zephyr.vst3` et `Zephyr FX.vst3` dans `C:\Program Files\Com
 - **Sources** : 2 VCO SAW / PULSE / TRI / SIN, suréchantillonnés, modèle analogique ou numérique propre, phase libre ou recalée ; hard sync sans repliement, ring, **sub-oscillateur**, bruit, glide ; vibrato du VCO 1 (LFO AMT, + WHEEL, + AFTER).
 - **MIXER & DRIFT** : chaque voix dérive lentement et différemment (accord, cutoff, temps d'enveloppe).
 - **FM** : linéaire ou exponentielle, FEEDBACK, KEY SCALE, 18 rapports, 17 caractères (CHARACTER) et DICE.
-- **Filtres circuit** : MS-10, LADDER CEM3320, SEM (morph), **PROPHET** (calé sur un Prophet-6 enregistré), **au même volume** à réglage égal (chacun garde son timbre) ; passe-haut **façon Behringer K-2 Rev 2** (6 dB/octave, résonance plus douce que la Rev 1, mesuré), saturation dans la boucle, KEY TRACK, LFO 2, courbe de réponse en direct.
-- **POLY-MOD** façon Prophet-5 : enveloppe filtre et VCO 2 vers la fréquence ou la largeur du VCO 1, et/ou le filtre.
+- **Filtres circuit** : RAZOR, LADDER CEM3320, STATE VAR (morph), **CASCADE** (calé sur un polysynth de référence enregistré), **au même volume** à réglage égal (chacun garde son timbre) ; passe-haut **façon Rev 2** (6 dB/octave, résonance plus douce que la Rev 1, mesuré), saturation dans la boucle, KEY TRACK, LFO 2, courbe de réponse en direct.
+- **POLY-MOD** façon grands polyphoniques des années 80 : enveloppe filtre et VCO 2 vers la fréquence ou la largeur du VCO 1, et/ou le filtre.
 - **Enveloppes** ADSR filtre et ampli, plus **ENV 3** libre pour la matrice (LOOP : attaque / decay en boucle tant que la touche est tenue) ; **4 LFO** de 0,05 à 1000 Hz, vitesse continue (écran animé aux couleurs du thème, le S&H montre les vraies valeurs) ; un LFO rapide sur le cutoff donne une vraie FM de filtre. (LINK n'existe plus que pour les anciens projets qui l'utilisaient.)
 - **Onglet MATRIX** : 16 routes en lignes (quantité en barre, aperçu en direct, filtres), sources réglables en cliquant (LFO, ENV 3, VELOCITY, AFTERTOUCH, WHEEL), **8 macros** renommables (CC 16 à 23 du Hydrasynth). AFTERTOUCH suit la touche la plus appuyée. Anneaux de modulation sur les potards.
 - **KEY ASSIGN** : POLY / MONO / UNISON (8 voix empilées) / SHARE / CHORD MEMORY, HOLD ; changer de mode ne coupe pas le son.
@@ -32,10 +32,10 @@ Dézipper et copier `Zephyr.vst3` et `Zephyr FX.vst3` dans `C:\Program Files\Com
 - **SEQ** calé sur le DAW ; **8 pistes de modulation** : seules les pistes utilisées s'affichent (+ ADD LANE, X), chacune dans son petit module, pas presque carrés. Colonne de gauche : OFF / ARP / SEQ, direction et octaves en boutons, HOLD / RUN / THRU, SHIFT / CLUSTER (POLY), horloge.
 
 ## Effets (onglet EFFECTS / Zephyr FX)
-- **WAVEFOLDER** (il plie chaque note avant le filtre ; en tête du rack quand il sert) + 11 modules dans un ordre « spectre », chacun avec sa couleur et son écran animé : WARM SATURATION (tape / console / tube), EQ, FILTER, PHASER, COMPRESSOR (opto / glue), STRING ENSEMBLE (Solina), STUTTER, DELAY (tape / ice / ping-pong / digital), PLATE REVERB + SHIMMER, **CASSETTE / VHS**, STEREO WIDE.
+- **WAVEFOLDER** (il plie chaque note avant le filtre ; en tête du rack quand il sert) + 11 modules dans un ordre « spectre », chacun avec sa couleur et son écran animé : WARM SATURATION (tape / console / tube), EQ, FILTER, PHASER, COMPRESSOR (opto / glue), STRING ENSEMBLE (ensemble à cordes des années 70), STUTTER, DELAY (tape / ice / ping-pong / digital), PLATE REVERB + SHIMMER, **CASSETTE / VHS**, STEREO WIDE.
 - Delay et reverb en SERIAL ou PARALLEL ; bypass = vrai A/B ; tous les modules démarrent neutres.
 - Synthé : les effets se modulent par la matrice. Zephyr FX : LFO 1, LFO 2, S&H et suiveur d'enveloppe, chacun avec sa destination.
-- **TAPE** (remplace CASSETTE / VHS) : un magnétophone à cassette calé sur un **Philips D6410** mesuré (cassette type I). DRIVE (saturation de bande, 50 % = passe propre du Philips, 100 % = passe saturée), ALC (compression automatique d'enregistrement), COLOR (grave en moins, bosse d'aigus vers 8 kHz, plus rien au-dessus de 12 kHz), WOW et FLUTTER (50 % = Philips, au-delà : bande qui tangue), HISS (souffle, 100 % = celui du Philips, premiers crans discrets), HUM (50 Hz, 10 % = Philips), MIX, MONO. Tout à zéro : le son passe sans changement. Les projets d'avant gardent l'ancien CASSETTE dans le même emplacement (bouton « → TAPE » pour changer).
+- **TAPE** (remplace CASSETTE / VHS) : un magnétophone à cassette calé sur un vrai lecteur mesuré (cassette type I). DRIVE (saturation de bande, 50 % = passe propre du magnétophone de référence, 100 % = passe saturée), ALC (compression automatique d'enregistrement), COLOR (grave en moins, bosse d'aigus vers 8 kHz, plus rien au-dessus de 12 kHz), WOW et FLUTTER (50 % = magnétophone de référence, au-delà : bande qui tangue), HISS (souffle, 100 % = celui du magnétophone de référence, premiers crans discrets), HUM (50 Hz, 10 % = magnétophone de référence), MIX, MONO. Tout à zéro : le son passe sans changement. Les projets d'avant gardent l'ancien CASSETTE dans le même emplacement (bouton « → TAPE » pour changer).
 
 ## MIDI et SETTINGS
 - **SETTINGS** est un onglet (deux colonnes : son / clavier et MIDI). L'oscilloscope de l'en-tête (clic sur le prisme) est stable : il mesure la période de la note et affiche toujours 2 périodes.
@@ -47,12 +47,12 @@ Dézipper et copier `Zephyr.vst3` et `Zephyr FX.vst3` dans `C:\Program Files\Com
 ## Design
 - Trois thèmes : ALUMINIUM (défaut), CREME, MINUIT. Plaques vissées, flancs en bois, prisme dans l'en-tête (un clic : oscilloscope).
 - Fenêtre redimensionnable, cran magnétique au zéro des potards, potards crantés pour les choix (MODE, OCTAVE, RATCHET…).
-- 57 presets d'usine + Init, dont une catégorie **Organ** (Velvet Drawbars, Chapel Glow, Combo '66, Gospel Swirl, Tape Harmonium, et les pianos électriques Tine Piano et Wurli Gold) (Zephyr FX : 7 presets d'effets + Init).
+- 57 presets d'usine + Init, dont une catégorie **Organ** (Velvet Drawbars, Chapel Glow, Combo '66, Gospel Swirl, Tape Harmonium, et les pianos électriques Tine Piano et Reed Gold) (Zephyr FX : 7 presets d'effets + Init).
 
 ## Pour aller plus loin
 - `CHANGELOG.md` : ce qui a changé à chaque version, avec les mesures.
 - `KNOWLEDGE.md` : base de connaissances Foudre Audio (pièges, méthodes, checklist avant envoi).
-- `tools/tests/LISEZMOI.md` : les tests. La grille de stabilité des filtres signale 28 réglages, tous sur le filtre PROPHET à résonance ≥ 80 % : depuis le calage sur le Prophet-6, le filtre commence à auto-osciller à ces réglages (raie qui suit le cutoff), comme le vrai.
+- `tools/tests/LISEZMOI.md` : les tests. La grille de stabilité des filtres signale 28 réglages, tous sur le filtre CASCADE à résonance ≥ 80 % : depuis le calage sur le polysynth de référence, le filtre commence à auto-osciller à ces réglages (raie qui suit le cutoff), comme le vrai.
 
 ## Compilation
 JUCE 8.0.4 (téléchargé par CMake), C++17. GitHub Actions : les tests automatiques d'abord, puis le build Windows ; la Release `latest` n'est publiée que depuis `main`.

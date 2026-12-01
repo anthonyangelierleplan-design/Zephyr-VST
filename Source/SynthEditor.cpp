@@ -1136,9 +1136,9 @@ SynthPanel::SynthPanel (ZephyrAudioProcessor& p, int pg) : proc (p), page (pg)
     {
         auto* u = unit ("VC FILTER");
         auto* a = knob (*u, "s_lpf", "CUTOFF"); auto* b = knob (*u, "s_lpfRes", "RESONANCE"); auto* c = knob (*u, "s_fltEnv", "EG AMOUNT"); auto* e = knob (*u, "s_drive", "SATURATION");
-        auto* d = knob (*u, "s_key", "KEY TRACK"); auto* lf = knob (*u, "s_fltLfo", "LFO 2"); auto* mo = knob (*u, "s_semMorph", "SEM MORPH");
+        auto* d = knob (*u, "s_key", "KEY TRACK"); auto* lf = knob (*u, "s_fltLfo", "LFO 2"); auto* mo = knob (*u, "s_semMorph", "SV MORPH");
         auto* hc = knob (*u, "s_hpf", "HP CUTOFF"); auto* hr = knob (*u, "s_hpfRes", "HP PEAK");
-        auto* ft = selector (*u, "s_ftype", juce::StringArray { "MS-10", "LADDER CEM3320", "SEM", "PROPHET" });
+        auto* ft = selector (*u, "s_ftype", juce::StringArray { "RAZOR", "LADDER CEM3320", "STATE VAR", "CASCADE" });
         auto fv = std::make_unique<FilterView> (proc.apvts); fv->syn = &proc.synth; fv->fastRefresh(); auto* fvp = fv.get(); u->addAndMakeVisible (*fv); owned.push_back (std::move (fv));
         u->layoutFn = [=] (juce::Rectangle<int> r)
         {

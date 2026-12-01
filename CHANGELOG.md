@@ -2,6 +2,10 @@
 
 Le plus récent en haut (v2 et suivantes ; la v1 n'est pas documentée). L'état actuel du plugin est décrit dans le README.
 
+## v11 (noms sans marques)
+- Plus aucun nom de marque dans l'interface : filtres RAZOR / LADDER CEM3320 / STATE VAR / CASCADE (potard SV MORPH), passe-haut « Rev 2 », aides de la cassette sans nom de fabricant.
+- Presets renommés : String Dreams, Worn Strings, Reed Gold, Deep Cascade, Mono Lights. Le son ne change pas ; un ancien projet affiche le nouveau nom.
+
 ## v10 (FM de filtre propre avec un LFO rapide)
 - Page ARP : colonne de gauche plus étroite (300 px) et modules à la hauteur de leur contenu ; les pistes récupèrent la largeur (cases plus grandes) et leurs cases sont alignées d'une piste à l'autre, quel que soit le type de destination.
 - **Page ARP simplifiée** : 4 modes **OFF / ARP / SEQ / LANES** (LANES = les pistes de modulation seules, les touches jouent normalement ; plus besoin de passer par SEQ, éteindre les pas et allumer THRU). La colonne ne montre que ce qui sert au mode : ARP = gros potards DIRECTION et OCTAVES, HOLD / RUN / THRU ; SEQ = HOLD / RUN / THRU ; LANES = RUN. Horloge sur une ligne (division, HZ, SWING, GATE, CHANCE ; LANES : sans GATE ni CHANCE). En LANES, la grille NOTE STEPS disparaît et les pistes prennent toute la hauteur. **Pistes en cases carrées** sur deux lignes (réglages en haut avec un menu de destination large, grandes cases en dessous), groupes 1 / 5 / 9 / 13 numérotés et séparés ; la case s'adapte à la destination : réglage continu = la case se remplit (valeur affichée pendant le réglage), choix (STUT MODE / DIV / FEEL) = la case affiche son cran (clic ou molette), tout ou rien (STUT ENGAGE) = case allumée ou éteinte. Une destination à crans passe AMOUNT à 100 % et cache AMOUNT / GLIDE. Les pistes marchent dans les trois modes ARP, SEQ et LANES.
